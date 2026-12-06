@@ -1,0 +1,97 @@
+# Buildwise — Civil Engineering Toolkit
+
+Responsive civil engineering toolkit with a plain HTML/CSS/JavaScript frontend, a FastAPI backend for Gemini-powered AI features, and Supabase Auth/Postgres for accounts, projects and server-enforced usage limits. The frontend can be hosted on GitHub Pages or Vercel; the API can be deployed on Render or Vercel.
+
+> **Engineering notice:** Outputs are planning estimates, not structural design, code-compliance certification, surveyed measurements, supplier quotations or construction instructions. Check dimensions, assumptions, rates and applicable requirements with a qualified project professional.
+
+## Included in this MVP
+
+- Rebar takeoff/BBS with a per-entry Indian metric or US imperial standard choice, concrete quantity, brick count, plaster material, paint quantity, BOQ/cost estimate and local PDF drawing measurement.
+- BOQ worksheet with editable work sections, wastage-adjusted quantities, separate material/labour rates, overhead and optional tax, live totals, browser-local save/reload and Excel/PDF export. Rates are blank until entered; no market prices are implied.
+- Gemini-powered civil engineering assistant and PDF drawing analyzer. Both require a signed-in Supabase user and share a server-enforced daily AI allowance.
+- Responsive dashboard with quick tools, workflow shortcuts, the latest session calculation, persistent light/dark mode, free/premium screens and accessible estimate assumptions.
+- Signed-out visitors see only the account gate; the toolkit is shown after authentication.
+- Rebar projects, CSV/JSON backups and print reports are stored locally in the browser, separately for each BBS standard. The takeoff controls are shared across both modes.
+- Local PDF rendering with per-page calibration and line/polygon measurements. AI analysis uploads PDFs to the configured API and Gemini service.
+- Supabase schema migrations with owner-based RLS, plans/entitlements, project/BBS data, calculation quotas and AI usage quotas.
+- FastAPI authenticates Supabase sessions, validates requests, enforces AI quotas before provider calls, and keeps Gemini credentials server-side.
+- Static build checks, calculator formula/boundary tests and API tests.
+
+## Run and validate locally
+
+Requires Node.js 18+ and Python 3.12+.
+
+```powershell
+npm test
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+npm run test:api
+npm run build
+Copy-Item .env.example .env
+uvicorn api.main:app --reload --port 8000
+```
+
+In a second terminal, serve the frontend from the workspace root:
+
+```powershell
+py -m http.server 5500
+```
+
+Open `http://localhost:5500`. The frontend's `config.js` defaults the API to `http://localhost:8000`. Frontend CDN libraries require an internet connection.
+
+## Supabase setup
+
+1. Create a Supabase project, enable email confirmations, and allow redirect URLs for local development and the deployed frontend origin (for example `http://localhost:5500/**`). Registration uses Supabase's default email confirmation link, then asks users to set and confirm a password. Supabase's default SMTP is restricted to organization team addresses and has a low send limit; configure custom SMTP before sending to public users. The current password-reset flow uses SMS OTP, so configure an SMS provider if users need password recovery.
+2. Install the Supabase CLI, authenticate, link the project and apply all migrations:
+
+   ```text
+   supabase login
+   supabase link --project-ref YOUR_PROJECT_REF
+   supabase db push --remote
+   ```
+
+3. Configure the **public** project URL and anon/publishable key in `config.js`. These values are visible in browser source; never add a service-role key there. Until configured, the site shows a setup notice instead of the sign-in/register form.
+4. Configure backend environment variables from `.env.example`:
+
+   - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The service-role key is backend-only and must never be added to `config.js`.
+   - `GEMINI_API_KEY` from Google AI Studio. Keep it in the hosting provider's secret manager in deployed environments.
+   - `GEMINI_MODEL` (defaults to `gemini-2.5-flash`), `AI_DAILY_FREE_LIMIT` (defaults to 5 combined assistant/analyzer requests per user per UTC day), and `FRONTEND_ORIGINS` (comma-separated exact frontend origins).
+5. Set `apiBaseUrl` in `config.js` to the deployed API origin, and add that exact origin to `connect-src` in `index.html`'s Content Security Policy. Set the same frontend origin in `FRONTEND_ORIGINS`.
+6. Deploy the FastAPI API using Render's included `render.yaml`, or configure Vercel with `api/index.py` as the Python ASGI entry point. Set secrets in the hosting provider rather than committing `.env`.
+7. Leave Razorpay checkout disabled. The Free/Starter/Professional/Business pricing cards are informational; subscription order creation, entitlements and payment webhooks are deferred to Phase 5 and must be updated for the new plan keys and amounts before activation. If the legacy payment function was deployed earlier, redeploy `create-payment-order` so it returns a disabled response instead of creating orders with outdated prices.
+
+8. For registration, users follow the email confirmation link and then set and confirm a password. Supabase creates a pending Auth row at signup; the admin user list hides it until registration is complete. Retrying an unfinished signup resends its confirmation link. The supplied mobile number is not SMS-verified; only its final four digits are saved to the profile and shown in account screens. Password reset still uses an email reset link followed by a mobile SMS OTP. Enter Indian mobile numbers as `+91` plus the 10-digit number, or use another country code in E.164 format.
+9. Create the intended admin account through the app and verify its email. Then, in the Supabase SQL editor, grant admin access to that account by its exact email:
+
+   ```sql
+   insert into public.admin_users (user_id)
+   select id from auth.users where lower(email) = lower('admin@example.com')
+   on conflict (user_id) do nothing;
+   ```
+
+   Replace the example email with the verified admin account email. Only a Supabase project administrator should run this query. The admin dashboard then lists registered profiles (with masked mobile numbers) and the latest 200 recorded activity events. Activity records contain action/screen names, not form values or passwords.
+
+The configured Supabase and API domains must be allowed by the Content Security Policy in `index.html`; edit `connect-src` for the exact deployed API origin.
+
+### GitHub Pages
+
+The included `.github/workflows/pages.yml` tests and packages the static website before deployment on pushes to `main`. Enable **Settings → Pages → Build and deployment → GitHub Actions**. Set Supabase Auth redirect URLs, `FRONTEND_ORIGINS`, CSP, and `apiBaseUrl` for the final frontend/API origins before testing account and AI flows.
+
+## Data, access and payment boundaries
+
+- The AI API verifies each Supabase access token against Supabase Auth and uses a service-role-only Postgres RPC to serialize daily per-user AI usage across both AI features. It fails closed if auth or quota configuration is unavailable.
+- The database is owner-scoped with RLS. Projects, saved calculations, BBS, files and drawing-session metadata require an active Premium entitlement in addition to ownership. Entitlements and payment events are writable only by trusted service functions.
+- Gemini keys and Supabase service-role credentials are server-only. Configure provider-side API quotas/budgets as a second cost-control boundary. AI limits are currently one shared daily allowance for signed-in accounts; subscription-based quotas are a later phase.
+- The displayed new subscription prices are proposals only. Payment and premium-tier entitlements are not active in this release.
+- The PDF viewer processes local files only. Optional cloud file storage is schema-only and is not wired into the UI.
+- Ad placements are placeholders; no ad provider or tracking script is loaded.
+- Account deletion is explicit and cascades user-owned database rows. If private storage is enabled later, implement object cleanup and retention review before deployment. Configure backups, privacy/terms disclosures, accessibility/domain review, quota abuse controls and production monitoring before a public launch.
+
+## MVP limits to verify before real project use
+
+- Formulas use transparent approximate assumptions. Brick estimates do not deduct openings. US rebar takeoff retains its existing imperial/ACI hook table; Indian mode uses nominal metric bar sizes and kg/m weights, with hook/bend lengths entered manually. Neither mode certifies shape-specific bend/lap rules or code compliance; confirm rules with the project engineer.
+- Drawing calibration is per rendered page and session. Rasterization, scan distortion, plan rotation and click precision affect take-offs; confirm against the source drawing.
+- Export libraries and PDF rendering use third-party CDNs. Production deployment should pin/review dependency versions and consider self-hosting assets under the chosen CSP.
+- Gemini extraction can omit or misread drawing text. AI responses are not structural design, safety approval, or code-compliance advice; verify all outputs with a qualified engineer. Uploaded analyzer PDFs are sent to the configured API and Google's Gemini service, unlike local-only PDF measurement.
+- The application has not been through an independent structural engineering, accessibility, privacy, payment, or security review. Configure provider budgets and obtain domain review before a public launch.

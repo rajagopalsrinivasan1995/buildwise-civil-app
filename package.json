@@ -1,0 +1,11 @@
+{
+  "name": "buildwise-civil-engineering-toolkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Civil engineering calculators, AI drawing analysis, and Gemini civil assistant",
+  "scripts": {
+    "build": "node scripts/build-check.js",
+    "test": "node --test",
+    "test:api": "python -m unittest discover -s tests -p \"test_*.py\" -v"
+  }
+}

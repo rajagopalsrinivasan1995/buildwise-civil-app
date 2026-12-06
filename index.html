@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c70">
+  <meta name="description" content="Civil engineering calculators, BBS, BOQ estimates, PDF drawing analysis and an AI civil assistant.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://*.supabase.co http://localhost:8000 http://127.0.0.1:8000; worker-src 'self' blob: https://cdnjs.cloudflare.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Buildwise — Civil Engineering Toolkit</title>
+  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./bbs.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="./config.js"></script>
+  <script defer src="./domain.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body class="auth-required">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="Buildwise home">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span><strong>buildwise</strong><small>ENGINEERING TOOLS</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-view="home"><span>⌂</span> Dashboard</button>
+        <button class="nav-link" data-view="calculators"><span>▦</span> Calculators</button>
+        <button class="nav-link" data-view="assistant"><span>✦</span> AI Civil Assistant</button>
+        <button class="nav-link" data-view="analyzer"><span>▧</span> AI Drawing Analyzer</button>
+        <button class="nav-link" data-view="bbs"><span>▤</span> Bar bending schedule</button>
+        <button class="nav-link" data-view="drawing"><span>▧</span> Drawing viewer</button>
+        <button class="nav-link" data-view="history"><span>◷</span> Project history <i class="premium-mini">PRO</i></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="upgrade-card">
+          <div class="upgrade-icon">✦</div>
+          <strong>Plans coming soon</strong>
+          <p>Review proposed pricing for future subscription tiers.</p>
+          <button class="button button-light button-small" data-action="upgrade">See plans <span>→</span></button>
+        </div>
+        <button class="account-link" data-action="account"><span class="avatar">⌁</span><span id="accountLabel">Sign in to sync</span><span class="account-chevron">↗</span></button>
+      </div>
+    </aside>
+    <div class="main-column">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menuToggle" type="button" aria-label="Hide sidebar" aria-controls="sidebar" aria-expanded="true" title="Hide sidebar">☰</button>
+        <div class="breadcrumbs"><span>Workspace</span><b>/</b><strong id="breadcrumbCurrent">Dashboard</strong></div>
+        <div class="top-actions">
+          <span class="tier-pill" id="tierStatus"><span class="status-dot"></span> Free plan</span>
+          <button class="button button-primary button-small" data-action="upgrade">Plans <span>✦</span></button>
+          <button class="avatar avatar-button" data-action="account" aria-label="Account">⌁</button>
+          <button class="home-button" type="button" data-action="go-home" aria-label="Home" title="Home"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 2 11h2v10h6v-6h4v6h6V11h2L12 3z"/></svg></button>
+          <button class="theme-toggle" id="themeToggle" type="button" aria-label="Enable dark mode" title="Enable dark mode"><span id="themeGlyph" aria-hidden="true">☾</span></button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1">
+        <div id="viewRoot"></div>
+      </main>
+      <footer class="app-footer">
+        <span>Buildwise <span id="year"></span></span>
+        <span>Estimates for planning — verify all quantities and rates for your project.</span>
+        <a href="./README.md">Setup &amp; safety</a>
+      </footer>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <div class="modal-head"><div><span class="eyebrow">BUILDWISE ACCOUNT</span><h2 id="modalTitle">Your account</h2></div><button class="icon-button" data-action="close-modal" aria-label="Close dialog">×</button></div>
+    <div id="modalToast" class="modal-toast" role="status" aria-live="polite" hidden></div>
+    <div id="modalBody"></div>
+  </dialog>
+</body>
+</html>

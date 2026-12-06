@@ -1,0 +1,45 @@
+.bbs-standard-picker {
+  max-width: 760px;
+  padding: 24px;
+}
+
+.bbs-standard-picker h2 {
+  margin: 0;
+  color: #203b5b;
+  font: 700 16px Manrope, sans-serif;
+}
+
+.bbs-standard-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.bbs-standard-options .button {
+  min-height: 64px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bbs-standard-options .button span {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: .85;
+}
+
+.bbs-takeoff-frame {
+  display: block;
+  width: 100%;
+  min-height: 78vh;
+  border: 1px solid #dce4ef;
+  border-radius: 10px;
+  background: #edf3f7;
+}
+
+@media (max-width: 560px) {
+  .bbs-standard-options {
+    grid-template-columns: 1fr;
+  }
+}
+

@@ -1,0 +1,240 @@
+/* ==========================================================================
+   Rebar Estimation Takeoff - Base & Global Tokens
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+  --ink: #183247;
+  --muted: #64798b;
+  --line: #d7e2e9;
+  --paper: #fff;
+  --canvas: #edf3f7;
+  --navy: #143c58;
+  --blue: #26749c;
+  --soft-blue: #eaf3f8;
+  --input: #fffaf0;
+  --green: #34755d;
+  --red: #a94338;
+  --shadow: 0 12px 32px rgb(23 54 76 / 6%), 0 2px 6px rgb(23 54 76 / 3%);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--canvas);
+  font-size: 14px;
+}
+
+body.setup-screen {
+  background: var(--canvas);
+}
+
+button, input, select { font: inherit; }
+
+.page {
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 26px clamp(16px, 3.2vw, 48px) 48px;
+}
+
+.topline {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgb(23 54 76 / 4%);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+#project-setup,
+#login-screen,
+#takeoff-app {
+  overflow: visible;
+}
+
+.topline-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
+.topline-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.topline-tools button { min-height: 34px; padding: 5px 6px; font-size: 12px; }
+
+.saved-indicator { letter-spacing: 0; text-transform: none; }
+.saved-indicator::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  content: "";
+}
+
+.saved-indicator[data-state="warning"]::before { background: #c38329; }
+.saved-indicator[data-state="error"]::before { background: var(--red); }
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin-bottom: 20px;
+}
+
+h1 {
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(30px, 3.8vw, 42px);
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.08;
+}
+
+.subtitle {
+  max-width: 720px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; }
+.toolbar .row-tools { display: flex; flex-wrap: wrap; gap: 9px; }
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 8px;
+  color: #244b65;
+}
+.icon-action .button-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.toolbar .icon-action:disabled { color: #9aa9b2; background: #f5f7f8; cursor: not-allowed; box-shadow: none; }
+.toolbar .history-tools { display: flex; gap: 9px; }
+
+button {
+  min-height: 40px;
+  padding: 9px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 1px 2px rgb(18 51 72 / 4%);
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+
+button:hover { border-color: #adc2d1; background: #f7fafc; box-shadow: 0 3px 9px rgb(18 51 72 / 8%); }
+button:active { transform: translateY(1px); }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #99c9e4;
+  outline-offset: 1px;
+}
+
+button.primary {
+  border-color: #1a4d6f;
+  color: #fff;
+  background: var(--navy);
+  box-shadow: 0 8px 18px rgb(20 60 88 / 18%), 0 2px 4px rgb(20 60 88 / 8%);
+}
+
+button.primary:hover {
+  border-color: #174360;
+  background: #174360;
+  box-shadow: 0 10px 22px rgb(20 60 88 / 24%), 0 3px 6px rgb(20 60 88 / 12%);
+}
+
+button.danger {
+  border-color: #e5978f;
+  color: #fff;
+  background: var(--red);
+  box-shadow: 0 8px 18px rgb(169 67 56 / 18%), 0 2px 4px rgb(169 67 56 / 8%);
+}
+
+button.danger:hover {
+  border-color: #8c342b;
+  background: #8c342b;
+  box-shadow: 0 10px 22px rgb(169 67 56 / 24%), 0 3px 6px rgb(169 67 56 / 12%);
+}
+
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 9px; border-bottom: 1px solid #edf1f4; text-align: left; }
+th {
+  color: #506779;
+  background: #f2f7fa;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+td { font-size: 12px; vertical-align: middle; }
+tbody tr { transition: background-color .14s ease; }
+tbody tr:hover { background: #f7fafc; }
+tbody tr:last-child td { border-bottom: 0; }
+[hidden] { display: none !important; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #dce6f2;
+  --muted: #9aabc0;
+  --line: #2a3e55;
+  --paper: #142338;
+  --canvas: #0b1524;
+  --navy: #a8cfff;
+  --blue: #70a9df;
+  --soft-blue: #1b3049;
+  --input: #0d1929;
+  --green: #83c9a5;
+  --red: #e48d83;
+  --shadow: 0 12px 32px rgb(0 0 0 / 28%);
+}
+
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] body.setup-screen { background: var(--canvas); color: var(--ink); }
+:root[data-theme="dark"] .topline,
+:root[data-theme="dark"] #project-setup,
+:root[data-theme="dark"] #login-screen,
+:root[data-theme="dark"] #takeoff-app {
+  border-color: var(--line);
+  background: #142338;
+  color: var(--muted);
+}
+:root[data-theme="dark"] h1 { color: #dceaff; }
+:root[data-theme="dark"] th { background: #1b2b40; color: #bac9da; }
+:root[data-theme="dark"] td { border-color: #26394f; color: #c4d2e2; }
+:root[data-theme="dark"] tbody tr:hover { background: #1a2c42; }
+:root[data-theme="dark"] button:not(.primary):not(.danger),
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select { border-color: var(--line); background: #17283d; color: var(--ink); }
+:root[data-theme="dark"] button:not(.primary):not(.danger):hover { background: #203650; }

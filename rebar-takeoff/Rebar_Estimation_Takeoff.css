@@ -1,0 +1,24 @@
+/* ==========================================================================
+   Rebar Estimation Takeoff - Bundled Master Stylesheet
+   ========================================================================== */
+
+@import "Rebar_Base.css";
+@import "Rebar_Takeoff_Table.css";
+@import "Rebar_Auth_Setup.css";
+@import "Rebar_Dialogs.css";
+@import "Rebar_Print.css";
+
+.standard-banner {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1px solid #cbdceb;
+  border-radius: 8px;
+  background: #f7fbff;
+  color: #355a79;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+body.rebar-embedded .page {
+  padding-top: 16px;
+}

@@ -1,0 +1,4 @@
+project_id = "buildwise-civil-mvp"
+
+[functions.razorpay-webhook]
+verify_jwt = false

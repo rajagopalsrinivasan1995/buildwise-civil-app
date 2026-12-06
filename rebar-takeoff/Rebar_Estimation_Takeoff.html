@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A rebar estimation takeoff sheet with US imperial and Indian metric calculation modes.">
+  <title>Rebar Estimation Takeoff</title>
+  <link rel="stylesheet" href="Rebar_Base.css">
+  <link rel="stylesheet" href="Rebar_Takeoff_Table.css">
+  <link rel="stylesheet" href="Rebar_Auth_Setup.css">
+  <link rel="stylesheet" href="Rebar_Dialogs.css">
+  <link rel="stylesheet" href="Rebar_Print.css">
+  <link rel="stylesheet" href="Rebar_Estimation_Takeoff.css">
+</head>
+<body class="setup-screen">
+  <main class="page">
+    <!-- 1. LOGIN SCREEN (Split Layout: Left Intro, Right Login Details) -->
+    <section id="login-screen" class="setup-layout" aria-label="Rebar takeoff user login">
+      <div class="setup-intro">
+        <span class="badge-tag">Rebar Estimating Suite</span>
+        <h1>Rebar takeoff</h1>
+        <p class="subtitle">Enter Qty directly, or leave it blank to calculate from Span and Spcg. The selected standard controls length and weight units. Mult adjusts the resulting bar count.</p>
+        <div class="setup-features">
+          <div class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span>Automatic imperial bar calculations, lap splice &amp; cut length formulas</span>
+          </div>
+          <div class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span>Standard ACI hook dimensions &amp; bend class specifications</span>
+          </div>
+          <div class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span>Segment breakdown, dynamic CSV export &amp; print reports</span>
+          </div>
+        </div>
+      </div>
+      <div class="project-setup login-card">
+        <div class="login-header">
+          <div class="login-avatar-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <div>
+            <h2>Estimator Login</h2>
+            <p>Sign in with your credentials to manage or create takeoff jobs.</p>
+          </div>
+        </div>
+        <form id="login-form" class="login-form">
+          <label>Username or Email
+            <input id="login-username" name="username" required type="text" autocomplete="username" placeholder="e.g. estimator or admin" autofocus>
+          </label>
+          <label>Password
+            <div class="password-wrapper">
+              <input id="login-password" name="password" required type="password" autocomplete="current-password" placeholder="••••••••">
+              <button type="button" id="toggle-password-visibility" class="toggle-password-btn" title="Show or hide password" aria-label="Show password">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+          </label>
+          <div class="login-options">
+            <label class="remember-label">
+              <input type="checkbox" id="login-remember" checked>
+              <span>Remember me</span>
+            </label>
+            <button type="button" id="forgot-password-btn" class="forgot-password-link">Forgot password?</button>
+          </div>
+          <div class="project-form-actions wide">
+            <button id="login-submit" type="submit" class="primary full-width-btn">Sign In to Continue</button>
+          </div>
+        </form>
+        <p id="login-feedback" class="project-feedback" role="alert" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- 2. PROJECT MANAGEMENT SCREEN -->
+    <section id="project-setup" class="full-page-setup" aria-label="Rebar takeoff job setup" hidden>
+      <div class="setup-topbar">
+        <div class="brand-line">
+          <span class="brand-title">Rebar Takeoff</span>
+          <span class="brand-divider">/</span>
+          <span class="brand-sub">Job Management</span>
+        </div>
+        <div class="user-session-bar">
+          <span class="user-greeting">
+            <span class="user-indicator-dot"></span>
+            Logged in as <strong id="logged-user-name">Estimator</strong>
+          </span>
+          <button type="button" id="manage-users-button" class="admin-users-btn" title="Admin: Manage user accounts and passwords" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            Manage Users
+          </button>
+          <button type="button" id="logout-button" class="logout-btn" title="Sign out to login screen">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <div class="full-page-card">
+        <div class="full-page-card-header">
+          <div class="card-title-group">
+            <h2 id="setup-heading">Projects</h2>
+            <p id="setup-subheading">Open and manage your saved rebar takeoff projects.</p>
+          </div>
+          <div class="project-list-actions">
+            <button type="button" id="copy-project-button" disabled>Copy Project</button>
+            <button type="button" id="rename-project-button" disabled>Rename Project</button>
+            <button type="button" id="new-project-button" class="primary">New Project</button>
+          </div>
+        </div>
+
+        <div id="project-list-view">
+          <div class="project-search">
+            <label for="project-search-input">Search by Estimate ID
+              <input id="project-search-input" type="search" autocomplete="off" placeholder="Enter Estimate ID">
+            </label>
+          </div>
+          <div class="project-table-scroll">
+            <table class="projects-table">
+              <thead>
+                <tr>
+                  <th scope="col">S.No</th>
+                  <th scope="col">Estimate ID</th>
+                  <th scope="col">Project Name</th>
+                  <th scope="col">Client</th>
+                  <th scope="col">Engineer</th>
+                  <th scope="col">Architect</th>
+                  <th scope="col">Bid Date</th>
+                  <th scope="col">Total Tons</th>
+                  <th scope="col">Total Rows</th>
+                  <th scope="col" aria-label="Edit project">Edit</th>
+                  <th id="project-delete-heading" scope="col" aria-label="Delete project">Delete</th>
+                </tr>
+              </thead>
+              <tbody id="projects-table-body"></tbody>
+            </table>
+          </div>
+          <p id="project-list-feedback" class="project-list-feedback" role="status" aria-live="polite"></p>
+        </div>
+
+      </div>
+    </section>
+
+    <dialog id="project-form-dialog" class="project-details-dialog" aria-labelledby="project-dialog-title">
+      <form id="project-form">
+        <div class="project-dialog-header">
+          <div>
+            <h2 id="project-dialog-title">Create or Open a Job</h2>
+            <p id="project-dialog-description">Enter the project details to initialize your estimation worksheet.</p>
+          </div>
+        </div>
+        <div class="project-dialog-body">
+          <div class="project-dialog-tabs" role="tablist" aria-label="Project information">
+            <button id="project-details-tab" type="button" role="tab" aria-selected="true" aria-controls="project-details-panel" tabindex="0">Project Details</button>
+            <button id="estimate-details-tab" type="button" role="tab" aria-selected="false" aria-controls="estimate-details-panel" tabindex="-1">Estimate Details</button>
+            <button id="cover-page-tab" type="button" role="tab" aria-selected="false" aria-controls="cover-page-panel" tabindex="-1">Cover Page</button>
+          </div>
+          <div class="project-dialog-grid">
+            <section id="project-details-panel" class="project-dialog-tab-panel" role="tabpanel" aria-labelledby="project-details-tab">
+            <fieldset class="project-dialog-section">
+              <label class="project-dialog-field" id="estimate-id-field">Estimate ID
+                <input name="estimateId" required maxlength="80" autocomplete="off" placeholder="e.g. EST-2026-001" data-job-detail>
+              </label>
+              <label class="project-dialog-field" id="original-estimate-id-field" hidden>Original Estimate ID
+                <input name="originalEstimateId" required maxlength="80" autocomplete="off" placeholder="Enter existing Estimate ID">
+              </label>
+              <label class="project-dialog-field" id="new-estimate-id-field" hidden>New Estimate ID
+                <input name="newEstimateId" required maxlength="80" autocomplete="off" placeholder="Enter new Estimate ID">
+              </label>
+              <label class="project-dialog-field" id="job-id-field">Job ID
+                <input name="id" required maxlength="80" autocomplete="off" placeholder="e.g. JOB-2026-001">
+              </label>
+              <label class="project-dialog-field">Project Name
+                <input name="name" required maxlength="120" autocomplete="off" placeholder="Project name" data-job-detail>
+              </label>
+              <div class="project-dialog-addresses">
+                <label class="project-dialog-field">Street Address
+                  <input name="address1" maxlength="120" autocomplete="address-line1">
+                </label>
+                <label class="project-dialog-field"><span class="visually-hidden">Street Address line 2</span>
+                  <input name="address2" maxlength="120" autocomplete="address-line2" aria-label="Street Address line 2">
+                </label>
+                <label class="project-dialog-field"><span class="visually-hidden">Street Address line 3</span>
+                  <input name="address3" maxlength="120" aria-label="Street Address line 3">
+                </label>
+                <label class="project-dialog-field"><span class="visually-hidden">Street Address line 4</span>
+                  <input name="address4" maxlength="120" aria-label="Street Address line 4">
+                </label>
+                <label class="project-dialog-field"><span class="visually-hidden">Street Address line 5</span>
+                  <input name="address5" maxlength="120" aria-label="Street Address line 5">
+                </label>
+              </div>
+              <div class="project-dialog-split">
+                <label class="project-dialog-field">City
+                  <input name="city" maxlength="120" autocomplete="address-level2">
+                </label>
+                <label class="project-dialog-field">State
+                  <input name="state" maxlength="80" autocomplete="address-level1">
+                </label>
+              </div>
+              <div class="project-dialog-split">
+                <label class="project-dialog-field">Postal Code
+                  <input name="zip" maxlength="20" autocomplete="postal-code">
+                </label>
+                <label class="project-dialog-field">Country
+                  <input name="country" maxlength="80" autocomplete="country-name">
+                </label>
+              </div>
+              <label class="project-dialog-field">County
+                <input name="county" maxlength="120">
+              </label>
+              <label class="project-dialog-field">Customer ID
+                <input name="customerId" maxlength="80">
+              </label>
+              <label class="project-dialog-field">Architect
+                <input name="architect" maxlength="120">
+              </label>
+              <label class="project-dialog-field">Engineer
+                <input name="engineer" maxlength="120">
+              </label>
+              <label class="project-dialog-field">Client
+                <input name="client" maxlength="120" autocomplete="organization">
+              </label>
+            </fieldset>
+            </section>
+            <section id="estimate-details-panel" class="project-dialog-tab-panel" role="tabpanel" aria-labelledby="estimate-details-tab" hidden>
+            <fieldset class="project-dialog-section">
+              <legend>Estimate details</legend>
+              <label class="project-dialog-field">Estimate Status
+                <select name="estimateStatus">
+                  <option value="C - Complete">C - Complete</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Pending">Pending</option>
+                </select>
+              </label>
+              <label class="project-dialog-field">Bid Date
+                <input name="bidDate" type="date">
+              </label>
+              <label class="project-dialog-field">Bid Time
+                <input name="bidTime" type="time">
+              </label>
+              <label class="project-dialog-field">ASAP
+                <input name="asap" type="checkbox">
+              </label>
+              <label class="project-dialog-field">Product Line
+                <input name="productLine" maxlength="120">
+              </label>
+              <label class="project-dialog-field">Market Category
+                <input name="marketCategory" maxlength="120">
+              </label>
+            </fieldset>
+            </section>
+            <section id="cover-page-panel" class="project-dialog-tab-panel" role="tabpanel" aria-labelledby="cover-page-tab" hidden>
+              <fieldset class="project-dialog-section cover-page-form-section">
+                <legend>Cover Page Comments</legend>
+                <label class="project-dialog-note-field">Drawings Used for Estimate
+                  <textarea name="drawingsUsedForEstimate" rows="2" data-job-detail></textarea>
+                </label>
+                <label class="project-dialog-note-field">Specifications
+                  <textarea name="specifications" rows="2" data-job-detail></textarea>
+                </label>
+                <label class="project-dialog-note-field">Addenda
+                  <textarea name="addenda" rows="2" data-job-detail></textarea>
+                </label>
+                <label class="project-dialog-note-field">Alternates
+                  <textarea name="alternates" rows="2" data-job-detail></textarea>
+                </label>
+                <label class="project-dialog-note-field">Inclusions
+                  <textarea name="inclusions" rows="2" data-job-detail></textarea>
+                </label>
+                <label class="project-dialog-note-field">Exclusions
+                  <textarea name="exclusions" rows="2" data-job-detail></textarea>
+                </label>
+                <label class="project-dialog-note-field">Assumptions
+                  <textarea name="assumptions" rows="2" data-job-detail></textarea>
+                </label>
+                <label class="project-dialog-note-field">Notes
+                  <textarea name="coverNotes" rows="2" data-job-detail></textarea>
+                </label>
+              </fieldset>
+            </section>
+          </div>
+          <p id="project-feedback" class="project-dialog-feedback" role="alert" aria-live="polite"></p>
+        </div>
+        <div class="project-dialog-actions">
+          <button type="button" id="cancel-project-form-inline">Cancel</button>
+          <button id="project-submit" type="submit" class="primary">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- 3. TAKEOFF WORKSHEET APP -->
+    <div id="takeoff-app" hidden>
+    <nav class="classic-menubar" aria-label="Takeoff application menus">
+      <details class="classic-menu">
+        <summary>File</summary>
+        <div class="classic-menu-items" role="menu">
+          <button type="button" role="menuitem" data-command="new-estimate">New Estimate</button>
+          <button type="button" role="menuitem" data-command="open-estimate">Open Estimate <span>Ctrl+O</span></button>
+          <button type="button" role="menuitem" data-command="close-estimate">Close Estimate</button>
+          <div class="classic-menu-separator"></div>
+          <button type="button" role="menuitem" data-command="save-estimate">Save <span>Ctrl+S</span></button>
+          <button type="button" role="menuitem" data-command="copy-estimate">Save As</button>
+          <button type="button" role="menuitem" data-command="copy-estimate">Copy Estimate</button>
+          <button type="button" role="menuitem" data-command="rename-estimate">Rename Estimate</button>
+          <button type="button" role="menuitem" data-command="delete-estimate">Delete Estimate</button>
+          <div class="classic-menu-separator"></div>
+          <button type="button" role="menuitem" data-command="import-estimate">Import Estimate</button>
+          <button type="button" role="menuitem" data-command="get-estimate-data">Get Estimate Data</button>
+          <button type="button" role="menuitem" data-command="export-estimate">Export Estimate</button>
+        </div>
+      </details>
+      <details class="classic-menu">
+        <summary>Activities</summary>
+        <div class="classic-menu-items" role="menu">
+          <button type="button" role="menuitem" data-command="import-estimate">Import Estimate</button>
+          <button type="button" role="menuitem" data-command="export-estimate">Export Estimate</button>
+        </div>
+      </details>
+      <details class="classic-menu">
+        <summary>Edit</summary>
+        <div class="classic-menu-items" role="menu">
+          <button type="button" role="menuitem" data-command="insert-row">Insert <span>Ctrl+I</span></button>
+          <button type="button" role="menuitem" data-command="delete-row">Delete <span>Ctrl+D</span></button>
+          <button type="button" role="menuitem" data-command="cut-row">Cut <span>Ctrl+X</span></button>
+          <button type="button" role="menuitem" data-command="copy-row">Copy <span>Ctrl+C</span></button>
+          <button type="button" role="menuitem" data-command="paste-row">Paste <span>Ctrl+V</span></button>
+          <div class="classic-menu-separator"></div>
+          <button type="button" role="menuitem" data-command="select-all">Select All <span>Ctrl+A</span></button>
+          <button type="button" role="menuitem" data-command="unselect-all">Unselect All</button>
+          <div class="classic-menu-separator"></div>
+          <button type="button" role="menuitem" data-command="find-replace">Find <span>Ctrl+F</span></button>
+          <button type="button" role="menuitem" data-command="find-replace">Replace <span>Ctrl+H</span></button>
+          <button type="button" role="menuitem" data-command="go-to-row">Go To <span>Ctrl+G</span></button>
+          <button type="button" role="menuitem" data-command="locate-row">Locate <span>Ctrl+L</span></button>
+        </div>
+      </details>
+      <details class="classic-menu">
+        <summary>View</summary>
+        <div class="classic-menu-items" role="menu">
+          <button type="button" role="menuitem" data-command="estimate-information">Estimate Information</button>
+          <button type="button" role="menuitem" data-command="estimate-information">Job / Customer Information</button>
+          <button type="button" role="menuitem" data-command="segments">View Segment/Subsegment</button>
+          <button type="button" role="menuitem" data-command="toggle-grid-filters">Takeoff Grid Filters</button>
+        </div>
+      </details>
+      <details class="classic-menu">
+        <summary>Tools</summary>
+        <div class="classic-menu-items" role="menu">
+          <button type="button" role="menuitem" data-command="calculator">Calculator</button>
+          <button type="button" role="menuitem" data-command="recalculate">Recalculate</button>
+          <button type="button" role="menuitem" data-command="estimate-information">Project Details</button>
+          <div class="classic-menu-separator"></div>
+          <button type="button" role="menuitem" data-command="summary">Summary</button>
+          <button id="hook-values-menu-item" type="button" role="menuitem" data-command="hook-values" hidden>Hook Values</button>
+        </div>
+      </details>
+      <details class="classic-menu">
+        <summary>Reports</summary>
+        <div class="classic-menu-items" role="menu">
+          <button type="button" role="menuitem" data-command="print-estimate">Estimate</button>
+          <button type="button" role="menuitem" data-command="summary">Summary Bar List</button>
+          <button type="button" role="menuitem" data-command="export-csv">Export Takeoff CSV</button>
+        </div>
+      </details>
+      <details class="classic-menu">
+        <summary>Help</summary>
+        <div class="classic-menu-items" role="menu">
+          <button type="button" role="menuitem" data-command="about">About Rebar Takeoff</button>
+        </div>
+      </details>
+    </nav>
+    <input id="estimate-import-file" type="file" accept="application/json,.json" hidden>
+    <div class="topline" role="toolbar" aria-label="Takeoff actions">
+      <div class="classic-toolbar" role="group" aria-label="Takeoff commands">
+        <button type="button" class="icon-action" data-command="save-estimate" title="Save Estimate" aria-label="Save Estimate">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
+        </button>
+        <button type="button" class="icon-action" data-command="close-estimate" title="Close Estimate" aria-label="Close Estimate">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <span class="classic-toolbar-divider" aria-hidden="true"></span>
+        <button type="button" class="icon-action" data-command="insert-row" title="Insert row" aria-label="Insert row">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button type="button" class="icon-action" data-command="delete-row" title="Delete selected row" aria-label="Delete selected row">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>
+        </button>
+        <button type="button" class="icon-action" data-command="cut-row" title="Cut selected row" aria-label="Cut selected row">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><path d="m8 8 12 12M8 16 20 4"/></svg>
+        </button>
+        <button type="button" class="icon-action" data-command="copy-row" title="Copy selected row" aria-label="Copy selected row">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+        </button>
+        <button type="button" class="icon-action" data-command="paste-row" title="Paste row" aria-label="Paste row">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M12 11v7m-3-3 3 3 3-3"/></svg>
+        </button>
+        <span class="classic-toolbar-divider" aria-hidden="true"></span>
+        <button type="button" class="icon-action" data-command="undo" title="Undo" aria-label="Undo">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-1"/></svg>
+        </button>
+        <button type="button" class="icon-action" data-command="redo" title="Redo" aria-label="Redo">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h1"/></svg>
+        </button>
+      </div>
+      <div class="toolbar" aria-label="Takeoff actions">
+        <div class="row-tools" role="group" aria-label="Line actions">
+          <div class="history-tools">
+            <button id="undo-action" type="button" class="icon-action" aria-label="Undo" title="Undo" disabled>
+              <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-1"/></svg>
+            </button>
+            <button id="redo-action" type="button" class="icon-action" aria-label="Redo" title="Redo" disabled>
+              <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h1"/></svg>
+            </button>
+          </div>
+          <button id="insert-line" type="button" class="icon-action" title="Insert an empty line above the selected line" aria-label="Insert line">
+            <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+          <button id="copy-line" type="button" class="icon-action" title="Copy the selected line" aria-label="Copy line">
+            <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          </button>
+          <button id="paste-line" type="button" class="icon-action" title="Paste the copied line at the end of the takeoff" aria-label="Paste line" disabled>
+            <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M12 11v7m-3-3 3 3 3-3"/></svg>
+          </button>
+        </div>
+        <button id="save-job" type="button" class="icon-action" title="Save job" aria-label="Save">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
+        </button>
+        <button id="close-job" type="button" class="icon-action" title="Close job" aria-label="Close">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="topline-meta">
+        <span id="classic-toolbar-status" class="classic-toolbar-status" role="status" aria-live="polite"></span>
+        <div class="topline-account">
+          <button type="button" id="user-profile-menu" class="user-greeting user-profile-menu" aria-label="Open account menu" title="Account menu" aria-haspopup="menu" aria-expanded="false" aria-controls="user-account-dropdown">
+            <span class="user-indicator-dot" aria-hidden="true"></span>
+            <strong id="app-user-name">Estimator</strong>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </button>
+          <div id="user-account-dropdown" class="user-account-dropdown" role="menu" aria-label="Account options" hidden>
+            <button type="button" id="change-password-menu" role="menuitem">Change Password</button>
+            <button type="button" id="sign-out-menu" class="account-sign-out" role="menuitem">Sign Out</button>
+          </div>
+        </div>
+        <span id="save-status" class="saved-indicator" data-state="saved" role="status" aria-live="polite">Saved in this browser</span>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="takeoff-heading">
+      <div class="panel-heading">
+        <div id="takeoff-heading" class="takeoff-heading-layout">
+          <div class="job-title-line">
+            <span id="job-id-display" class="job-id"></span>
+            <h2 id="job-name-display" class="job-name"></h2>
+          </div>
+          <section class="stats" aria-label="Project totals">
+            <article class="stat-card">
+              <span class="stat-label">Estimated total weight</span>
+              <span class="stat-value"><span id="total-weight">0.0</span><span class="stat-unit">lb</span></span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Line entries</span>
+              <span id="line-count" class="stat-value">0</span>
+            </article>
+          </section>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="takeoff-table">
+          <thead>
+            <tr>
+              <th scope="col">Line</th>
+              <th scope="col">Function</th>
+              <th scope="col">Grd</th>
+              <th scope="col">Qty</th>
+              <th scope="col">Span</th>
+              <th scope="col">Spcg</th>
+              <th scope="col">Mult</th>
+              <th scope="col">Size</th>
+              <th scope="col">Cls</th>
+              <th scope="col">Placing</th>
+              <th scope="col">L1</th>
+              <th scope="col">L2</th>
+              <th scope="col">L3</th>
+              <th scope="col">L4</th>
+              <th scope="col">L5</th>
+              <th scope="col">Segment</th>
+              <th scope="col">Subsegment</th>
+              <th scope="col">Total length (ft)</th>
+              <th scope="col">Lbs</th>
+              <th class="action-cell" scope="col">
+                <button id="toggle-column-filters" class="filter-toggle-button" type="button" aria-label="Show column filters" title="Show column filters" aria-expanded="false" aria-controls="column-filter-row">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5l-3 1.5v-6.5z"></path></svg>
+                </button>
+              </th>
+            </tr>
+            <tr id="column-filter-row" class="column-filter-row" aria-label="Filter rows by column" hidden>
+              <th><input class="column-filter" type="search" data-column-filter="line" aria-label="Filter Line" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="function" aria-label="Filter Function" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="grd" aria-label="Filter Grd" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="qty" aria-label="Filter Qty" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="span" aria-label="Filter Span" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="spcg" aria-label="Filter Spcg" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="mult" aria-label="Filter Mult" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="size" aria-label="Filter Size" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="cls" aria-label="Filter Cls" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="placing" aria-label="Filter Placing" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="L1" aria-label="Filter L1" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="L2" aria-label="Filter L2" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="L3" aria-label="Filter L3" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="L4" aria-label="Filter L4" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="L5" aria-label="Filter L5" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="segment" aria-label="Filter Segment" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="subsegment" aria-label="Filter Subsegment" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="totalLength" aria-label="Filter Total length" placeholder="Filter"></th>
+              <th><input class="column-filter" type="search" data-column-filter="lbs" aria-label="Filter Lbs" placeholder="Filter"></th>
+              <th><button id="clear-column-filters" class="clear-filters-button" type="button">Clear</button></th>
+            </tr>
+          </thead>
+          <tbody id="takeoff-rows"></tbody>
+        </table>
+      </div>
+      <div id="filter-status" class="filter-status" role="status" aria-live="polite">Showing all lines</div>
+      <datalist id="grade-options">
+        <option value="60"></option>
+        <option value="75"></option>
+        <option value="80"></option>
+        <option value="100"></option>
+      </datalist>
+      <datalist id="function-options">
+        <option value="B"></option>
+        <option value="L"></option>
+      </datalist>
+      <datalist id="size-options">
+        <option value="3"></option>
+        <option value="4"></option>
+        <option value="5"></option>
+        <option value="6"></option>
+        <option value="7"></option>
+        <option value="8"></option>
+        <option value="9"></option>
+        <option value="10"></option>
+        <option value="11"></option>
+        <option value="14"></option>
+        <option value="18"></option>
+      </datalist>
+      <datalist id="class-options">
+        <option value="S"></option>
+        <option value="H"></option>
+        <option value="L"></option>
+      </datalist>
+    </section>
+
+    <section id="print-report" class="print-report" aria-label="Printable estimate report"></section>
+
+    <dialog id="summary-dialog" class="summary-dialog" aria-labelledby="summary-heading" aria-describedby="summary-description">
+      <div class="panel-heading">
+        <div>
+          <h2 id="summary-heading">By bar size</h2>
+          <p id="summary-description">Estimated weight by bar size.</p>
+        </div>
+        <button id="close-summary" type="button" class="icon-button" aria-label="Close summary">Close</button>
+      </div>
+      <div class="table-scroll">
+        <table class="summary-table">
+          <thead><tr><th scope="col">Bar size</th><th scope="col">Weight (lb)</th></tr></thead>
+          <tbody id="size-summary"></tbody>
+        </table>
+      </div>
+      <div class="summary-dialog-footer">
+        <button id="dismiss-summary" type="button" class="primary">Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="hook-values-dialog" class="summary-dialog hook-dialog" aria-labelledby="hook-values-heading" aria-describedby="hook-values-description">
+      <div class="panel-heading">
+        <div>
+          <h2 id="hook-values-heading">Recommended end hook dimensions</h2>
+          <p id="hook-values-description">Reference values by reinforcing bar size.</p>
+        </div>
+        <button id="close-hook-values" type="button" class="icon-button" aria-label="Close hook values">Close</button>
+      </div>
+      <div class="table-scroll">
+        <table class="summary-table hook-table">
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2">Bar size</th>
+              <th scope="colgroup" colspan="1">180° hooks</th>
+              <th scope="col" rowspan="2">90° hooks<br>A or G</th>
+            </tr>
+            <tr>
+              <th scope="col">A or G</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">#3</th><td>0′-5″</td><td>0′-6″</td></tr>
+            <tr><th scope="row">#4</th><td>0′-6″</td><td>0′-8″</td></tr>
+            <tr><th scope="row">#5</th><td>0′-7″</td><td>0′-10″</td></tr>
+            <tr><th scope="row">#6</th><td>0′-8″</td><td>1′-0″</td></tr>
+            <tr><th scope="row">#7</th><td>0′-10″</td><td>1′-2″</td></tr>
+            <tr><th scope="row">#8</th><td>0′-11″</td><td>1′-4″</td></tr>
+            <tr><th scope="row">#9</th><td>1′-3″</td><td>1′-7″</td></tr>
+            <tr><th scope="row">#10</th><td>1′-5″</td><td>1′-10″</td></tr>
+            <tr><th scope="row">#11</th><td>1′-7″</td><td>2′-0″</td></tr>
+            <tr><th scope="row">#14</th><td>2′-3″</td><td>2′-7″</td></tr>
+            <tr><th scope="row">#18</th><td>3′-0″</td><td>3′-5″</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hook-reference-note">Reference dimensions transcribed from the supplied chart. Confirm applicable code edition and project requirements before use.</p>
+      <div class="summary-dialog-footer">
+        <button id="dismiss-hook-values" type="button" class="primary">Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="segment-dialog" class="summary-dialog" aria-labelledby="segment-heading" aria-describedby="segment-description">
+      <div class="panel-heading">
+        <div>
+          <h2 id="segment-heading">Segments and Subsegments</h2>
+          <p id="segment-description">Create a segment, then select it to add subsegments.</p>
+        </div>
+        <button id="close-segments" type="button" class="icon-button" aria-label="Close segments">Close</button>
+      </div>
+      <div class="segment-manager-content">
+        <form id="create-segment-form" class="segment-manager-form">
+          <input id="new-segment-name" type="text" maxlength="80" aria-label="New segment name" placeholder="Enter segment name" required>
+          <button type="submit" class="primary">Create segment</button>
+        </form>
+        <div id="segment-list" class="segment-list" aria-label="Segments"></div>
+        <form id="create-subsegment-form" class="segment-manager-form subsegment-manager" hidden>
+          <h3 id="selected-segment-heading"></h3>
+          <input id="new-subsegment-name" type="text" maxlength="80" aria-label="New subsegment name" placeholder="Enter subsegment name" required>
+          <button type="submit" class="primary">Create subsegment</button>
+          <div id="subsegment-list" class="segment-list" aria-label="Subsegments"></div>
+        </form>
+      </div>
+      <div class="summary-dialog-footer">
+        <button id="open-segment-preview" type="button">Preview</button>
+        <button id="dismiss-segments" type="button" class="primary">Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="segment-preview-dialog" class="summary-dialog segment-preview-dialog" aria-labelledby="segment-preview-heading">
+      <div class="panel-heading">
+        <div>
+          <h2 id="segment-preview-heading">Segment and Subsegment Preview</h2>
+          <p>Preview of all segments and their subsegments.</p>
+        </div>
+        <button id="close-segment-preview" type="button" class="icon-button" aria-label="Close preview">Close</button>
+      </div>
+      <section class="segment-preview" aria-label="Segment and subsegment preview">
+        <h3 class="segment-preview-heading">Preview</h3>
+        <div id="segment-preview-list" class="segment-preview-list"></div>
+      </section>
+      <div class="summary-dialog-footer">
+        <button id="print-segment-preview" type="button">Print</button>
+        <button id="dismiss-segment-preview" type="button" class="primary">Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="find-replace-dialog" class="summary-dialog" aria-labelledby="find-replace-heading" aria-describedby="find-replace-description">
+      <div class="panel-heading">
+        <div>
+          <h2 id="find-replace-heading">Find and replace</h2>
+          <p id="find-replace-description">Find text in one column and replace it across all takeoff lines.</p>
+        </div>
+        <button id="close-find-replace" type="button" class="icon-button" aria-label="Close find and replace">Close</button>
+      </div>
+      <form id="find-replace-form" class="find-replace-content">
+        <label>Column
+          <select id="find-replace-column" required></select>
+        </label>
+        <label>Find
+          <input id="find-replace-find" type="text" maxlength="80" required>
+        </label>
+        <label>Replace with
+          <input id="find-replace-replacement" type="text" maxlength="80">
+        </label>
+        <p id="find-replace-feedback" class="find-replace-feedback" role="status" aria-live="polite"></p>
+        <div class="summary-dialog-footer">
+          <button id="dismiss-find-replace" type="button">Cancel</button>
+          <button type="submit" class="primary">Replace all</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="close-confirm-dialog" class="summary-dialog close-confirm-dialog" aria-labelledby="close-confirm-heading" aria-describedby="close-confirm-message">
+      <div class="panel-heading">
+        <h2 id="close-confirm-heading">Unsaved changes</h2>
+      </div>
+      <p id="close-confirm-message" class="close-confirm-message">Would you like to save your changes before closing?</p>
+      <div class="summary-dialog-footer">
+        <button id="cancel-close" type="button">Cancel</button>
+        <button id="discard-close" type="button" class="danger">Close without saving</button>
+        <button id="save-and-close" type="button" class="primary">Save and close</button>
+      </div>
+    </dialog>
+
+    <dialog id="hook-class-warning-dialog" class="summary-dialog hook-class-warning-dialog" aria-labelledby="hook-class-warning-heading" aria-describedby="hook-class-warning-message">
+      <div class="panel-heading">
+        <h2 id="hook-class-warning-heading">Change hook class?</h2>
+      </div>
+      <p id="hook-class-warning-message" class="hook-class-warning-message"></p>
+      <div class="summary-dialog-footer">
+        <button id="cancel-hook-class-change" type="button">No</button>
+        <button id="confirm-hook-class-change" type="button" class="primary">Yes</button>
+      </div>
+    </dialog>
+
+    <dialog id="get-estimate-project-dialog" class="summary-dialog get-estimate-project-dialog" aria-labelledby="get-estimate-project-heading">
+      <div class="panel-heading">
+        <h2 id="get-estimate-project-heading">Get Estimate Data</h2>
+        <button type="button" id="close-get-estimate-project" class="icon-action" title="Close dialog" aria-label="Close">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="get-estimate-data-content">
+        <label for="get-estimate-project-search">Project ID or Estimate ID
+          <input id="get-estimate-project-search" type="search" autocomplete="off" placeholder="Type an ID to search">
+        </label>
+        <p id="get-estimate-project-feedback" class="get-estimate-feedback" role="status" aria-live="polite">Enter an ID to search saved projects.</p>
+        <div id="get-estimate-project-results" class="get-estimate-project-results" role="listbox" aria-label="Matching projects"></div>
+      </div>
+      <div class="summary-dialog-footer">
+        <button type="button" id="close-get-estimate-project-footer">Cancel</button>
+      </div>
+    </dialog>
+
+    <dialog id="get-estimate-lines-dialog" class="summary-dialog get-estimate-lines-dialog" aria-labelledby="get-estimate-lines-heading">
+      <div class="panel-heading">
+        <div>
+          <h2 id="get-estimate-lines-heading">Select Estimate Lines</h2>
+          <p id="get-estimate-lines-project" class="get-estimate-lines-project"></p>
+        </div>
+        <button type="button" id="close-get-estimate-lines" class="icon-action" title="Close dialog" aria-label="Close">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="get-estimate-lines-content">
+        <label class="get-estimate-select-all">
+          <input id="get-estimate-select-all" type="checkbox">
+          <span>Select all lines</span>
+        </label>
+        <p id="get-estimate-lines-feedback" class="get-estimate-feedback" role="status" aria-live="polite"></p>
+        <div class="table-scroll">
+          <table class="get-estimate-lines-table">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">Select line</span></th>
+                <th scope="col">Line</th>
+                <th scope="col">Function</th>
+                <th scope="col">Grade</th>
+                <th scope="col">Qty</th>
+                <th scope="col">Size</th>
+                <th scope="col">Span</th>
+                <th scope="col">Spacing</th>
+                <th scope="col">Segment</th>
+                <th scope="col">Description</th>
+              </tr>
+            </thead>
+            <tbody id="get-estimate-lines-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="summary-dialog-footer get-estimate-lines-footer">
+        <button type="button" id="cancel-get-estimate-lines">Cancel</button>
+        <button type="button" id="confirm-get-estimate-lines" class="primary" disabled>Get Selected Lines</button>
+      </div>
+    </dialog>
+
+    <p class="footer-note">Your entries are saved in this browser on this device. Download a CSV backup or print a copy for your records.</p>
+    </div>
+
+    <!-- Dialog for changing the signed-in user's password -->
+    <dialog id="change-password-dialog" class="summary-dialog change-password-dialog" aria-labelledby="change-password-heading">
+      <div class="panel-heading">
+        <h2 id="change-password-heading">Change Password</h2>
+      </div>
+      <form id="change-password-form" class="dialog-form-content">
+        <p class="dialog-intro-note">Set a new password for <strong id="change-password-user">your account</strong>.</p>
+        <label>New Password
+          <div class="password-wrapper">
+            <input id="new-password-input" name="newPassword" required type="password" minlength="6" placeholder="Enter new password (min 6 characters)">
+            <button type="button" id="toggle-new-password-visibility" class="toggle-password-btn" title="Show or hide password" aria-label="Show password">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+        </label>
+        <label>Confirm New Password
+          <input id="confirm-password-input" name="confirmPassword" required type="password" minlength="6" placeholder="Re-enter new password">
+        </label>
+        <p id="change-password-feedback" class="project-feedback" role="alert" aria-live="polite"></p>
+        <div class="summary-dialog-footer" style="padding: 12px 0 0; background: transparent; border-top: none;">
+          <button id="cancel-change-password-btn" type="button">Cancel / Sign Out</button>
+          <button id="submit-change-password-btn" type="submit" class="primary">Save Password &amp; Continue</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Dialog for Admin User Management (Create & Manage Users) -->
+    <dialog id="user-management-dialog" class="summary-dialog user-management-dialog" aria-labelledby="user-management-heading">
+      <div class="panel-heading">
+        <h2 id="user-management-heading">User Account Management</h2>
+        <button type="button" id="close-user-management-x" class="icon-action" title="Close dialog" aria-label="Close">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="user-management-content">
+        <div class="admin-create-box">
+          <h3 class="admin-box-title">Create New User</h3>
+          <p class="admin-box-subtitle">Create a login account for an estimator, team leader, or admin. The user will be required to set their new password upon their first login.</p>
+          <form id="create-user-form" class="create-user-form">
+            <label>Username
+              <input id="new-user-username" name="username" required maxlength="40" placeholder="e.g. estimator_1" autocomplete="off">
+            </label>
+            <label>Temporary Password
+              <input id="new-user-password" name="password" required maxlength="50" placeholder="Temporary password">
+            </label>
+            <label>Role
+              <select id="new-user-role" name="role">
+                <option value="estimator">Estimator</option>
+                <option value="team-leader">Team Leader</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </label>
+            <div class="create-user-actions">
+              <button type="submit" class="primary">+ Create User</button>
+            </div>
+          </form>
+          <p id="create-user-feedback" class="project-feedback" role="alert" aria-live="polite"></p>
+        </div>
+
+        <div class="admin-users-list-box">
+          <div class="users-list-header">
+            <h3 class="admin-box-title">Existing Accounts (<span id="user-count-display">0</span>)</h3>
+            <span class="user-note-small">Temporary passwords must be changed by user upon login</span>
+          </div>
+          <div class="table-scroll">
+            <table class="users-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Password Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="summary-dialog-footer">
+        <button id="close-user-management-btn" type="button" class="primary">Done</button>
+      </div>
+    </dialog>
+
+    <!-- Dialog for Forgot Password -->
+    <dialog id="forgot-password-dialog" class="summary-dialog forgot-password-dialog" aria-labelledby="forgot-password-heading">
+      <div class="panel-heading">
+        <h2 id="forgot-password-heading">Forgot Password</h2>
+        <button type="button" id="close-forgot-password-x" class="icon-action" title="Close dialog" aria-label="Close">
+          <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="dialog-form-content">
+        <p class="dialog-intro-note">Enter your username below to check your account status or recover access.</p>
+        <label>Username
+          <input id="forgot-username-input" type="text" placeholder="e.g. admin or estimator_1" autocomplete="off">
+        </label>
+        <button type="button" id="forgot-check-btn" class="primary full-width-btn" style="margin-top: 4px;">Check Account</button>
+        <div id="forgot-password-result" class="forgot-result-box" hidden></div>
+      </div>
+      <div class="summary-dialog-footer">
+        <button id="close-forgot-password-btn" type="button">Back to Sign In</button>
+      </div>
+    </dialog>
+  </main>
+
+  <script src="Rebar_Embedded_Mode.js"></script>
+  <script src="Rebar_Constants.js"></script>
+  <script src="Rebar_Calculations.js"></script>
+  <script src="Rebar_Segments.js"></script>
+  <script src="Rebar_Takeoff_Table.js"></script>
+  <script src="Rebar_Projects.js"></script>
+  <script src="Rebar_Export_Print.js"></script>
+  <script src="Rebar_Estimation_Takeoff.js"></script>
+</body>
+</html>
