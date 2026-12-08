@@ -196,3 +196,4 @@
 .admin-dialog .admin-table{min-width:760px}
 .modal-toast{display:none;margin:0 0 12px;padding:10px 12px;border-radius:6px;background:#193e67;color:#fff;font-size:12px;line-height:1.5}
 .modal-toast.show{display:block}
+#accountLabel{min-width:0;overflow-wrap:anywhere}

@@ -21,6 +21,7 @@
     { id: "drawing", title: "PDF drawing measure", icon: "▧", desc: "View a local PDF and measure calibrated lengths or areas." }
   ];
   let supabase = null, user = null, premium = false, registrationDraft = null, recoveryDraft = null;
+  let accountProfile = null;
   let authFlowResumePromise = null, recoveryStage = "";
   let activeView = "home", activeTool = "steel", lastResult = null, lastAiReport = null, bbsDraft = null, bbsStandard = null, boqState = null;
   let quotaStatus = null;
@@ -75,7 +76,7 @@
         }
         user = data.session?.user || null;
         updateAuthGate();
-        refreshEntitlement();
+        void refreshAccount();
         updateAccount();
         render();
         if (user) void resumeAuthFlow();
@@ -101,7 +102,7 @@
           showRecoveryPhoneForm();
         }
         if (user) {
-          refreshEntitlement();
+          setTimeout(() => void refreshAccount(), 0);
           if (event === "SIGNED_IN") void resumeAuthFlow();
         }
         else {
@@ -115,14 +116,21 @@
       void accountModal();
     }
   }
-  async function refreshEntitlement() {
+  async function refreshAccount() {
     if (!user || !supabase) { premium = false; return; }
-    const { data } = await supabase.from("entitlements").select("id,status,expires_at,plan_key").eq("user_id", user.id).eq("status", "active").neq("plan_key","free").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const userId = user.id;
+    const [{ data }, profile] = await Promise.all([
+      supabase.from("entitlements").select("id,status,expires_at,plan_key").eq("user_id", userId).eq("status", "active").neq("plan_key","free").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("profiles").select("username").eq("user_id", userId).maybeSingle()
+    ]);
+    if (user?.id !== userId) return;
+    if (!profile.error) accountProfile = { userId, username: profile.data?.username };
     premium = !!(data && (!data.expires_at || new Date(data.expires_at) > new Date()));
     updateAccount(); render();
   }
   function updateAccount() {
-    $("#accountLabel").textContent = user ? (user.email || "Signed in") : (cfg.supabaseUrl ? "Sign in to sync" : "Connect Supabase");
+    const profileUsername = accountProfile?.userId === user?.id ? accountProfile?.username : null;
+    $("#accountLabel").textContent = user ? (profileUsername || user.user_metadata?.username || "Signed in") : (cfg.supabaseUrl ? "Sign in to sync" : "Connect Supabase");
     $("#tierStatus").innerHTML = `<span class="status-dot" style="${premium ? "background:#dca93b" : ""}"></span> ${premium ? "Premium plan" : "Free plan"}`;
   }
   function updateSidebarToggle() {
