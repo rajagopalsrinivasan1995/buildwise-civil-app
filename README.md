@@ -70,7 +70,7 @@ Open `http://localhost:5500`. The frontend's `config.js` defaults the API to `ht
    on conflict (user_id) do nothing;
    ```
 
-   Replace the example email with the verified admin account email. Only a Supabase project administrator should run this query. From **Account**, open **Admin dashboard** and select **Login Credentials** to see completed registrations, full mobile numbers and the latest sign-in from Supabase Auth. The list uses the saved registration number first, then checks for a verified Auth phone consistent with the profile. If only the four-digit suffix was saved, the list shows **Full number needed** until the user saves their number. The **Admin dashboard** shows up to 200 recent activity events with action or screen names.
+   Replace the example email with the verified admin account email. Only a Supabase project administrator should run this query. From **Account**, open **Admin dashboard** and select **Login Credentials** to see completed registrations, full mobile numbers and the latest sign-in from Supabase Auth. The list uses the saved registration number first, then checks for a verified Auth phone consistent with the profile. If only the last four digits were saved, the list shows those digits until the user saves their full number. The **Admin dashboard** shows up to 200 recent activity events with action or screen names.
 
 The configured Supabase and API domains must be allowed by the Content Security Policy in `index.html`; edit `connect-src` for the exact deployed API origin.
 

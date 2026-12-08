@@ -914,7 +914,7 @@
       const dob = profile.birth_date ? new Date(`${profile.birth_date}T00:00:00`).toLocaleDateString("en-IN") : "—";
       const joined = profile.created_at ? new Date(profile.created_at).toLocaleString("en-IN") : "—";
       const lastSignIn = profile.last_sign_in_at ? new Date(profile.last_sign_in_at).toLocaleString("en-IN") : "—";
-      const mobile = profile.mobile_number || "Full number needed";
+      const mobile = profile.mobile_number || (profile.mobile_last4 ? `•••• ${profile.mobile_last4}` : "Full number needed");
       return `<tr><td>${esc(profile.display_name || "—")}</td><td>${esc(profile.username || "—")}</td><td>${esc(profile.email || "—")}</td><td>${esc(dob)}</td><td>${esc(age)}</td><td>${esc(mobile)}</td><td>${esc(lastSignIn)}</td><td>${esc(joined)}</td></tr>`;
     }).join("");
     const previous = offset > 0 ? `<button class="button button-outline" type="button" data-action="login-credentials" data-offset="${offset - pageSize}">Previous</button>` : "";
@@ -922,7 +922,7 @@
     modal(`<div class="toolbar"><button class="button button-outline" type="button" data-action="admin-dashboard">Admin dashboard</button></div>
       <h3>${profiles.length ? `Registered users ${offset + 1}–${offset + profiles.length}` : "Registered users"}</h3>
       <div class="table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>DOB</th><th>Age</th><th>Mobile</th><th>Last sign-in</th><th>Joined</th></tr></thead><tbody>${rows || '<tr><td colspan="8">No registered users to display.</td></tr>'}</tbody></table></div>
-      ${profiles.some(profile => !profile.mobile_number) ? '<p class="modal-help">Users marked “Full number needed” can save their number under Account → Update mobile number.</p>' : ""}
+      ${profiles.some(profile => !profile.mobile_number) ? '<p class="modal-help">Users can save their full number under Account → Update mobile number.</p>' : ""}
       ${previous || next ? `<div class="toolbar">${previous}${next}</div>` : ""}`, "Login Credentials");
     $("#modal").classList.add("admin-dialog");
   }
