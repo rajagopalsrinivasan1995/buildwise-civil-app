@@ -144,7 +144,7 @@
     sidebarToggle.title = label;
   }
   function applyTheme(theme, persist = false) {
-    const selected = theme === "dark" ? "dark" : "light";
+    const selected = theme === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = selected;
     const label = selected === "dark" ? "Enable light mode" : "Enable dark mode";
     themeGlyph.textContent = selected === "dark" ? "☀" : "☾";
@@ -520,7 +520,7 @@
       return `${pageHeading("TOOLS / BBS", "Bar bending schedule", "Choose the measurement standard for this takeoff. You will be asked each time you open BBS.")}<section class="panel bbs-standard-picker"><h2>Select a standard</h2><p class="muted">The takeoff worksheet and its editing, project, export and report controls are available in either mode.</p><div class="bbs-standard-options"><button class="button button-primary" data-action="select-bbs-standard" data-standard="india">Indian standard <span>Metric · mm / kg</span></button><button class="button button-outline" data-action="select-bbs-standard" data-standard="us">US standard <span>Imperial · ft / lb · ACI hooks</span></button></div><p class="notice">Indian mode uses nominal metric bar diameters and theoretical weight d²/162 kg/m. Hook and bend lengths must be entered manually; no Indian code edition or hook-rule table is applied. Engineer verification is required.</p></section>`;
     }
     const standardName = bbsStandard === "india" ? "Indian metric" : "US imperial";
-    return `${pageHeading("TOOLS / BBS", "Bar bending schedule", `${standardName} takeoff workspace. Use the same editing and reporting controls in both standards.`, '<button class="button button-outline button-small" data-action="choose-bbs-standard">Change standard</button>')}<iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "light"}"></iframe>`;
+    return `${pageHeading("TOOLS / BBS", "Bar bending schedule", `${standardName} takeoff workspace. Use the same editing and reporting controls in both standards.`, '<button class="button button-outline button-small" data-action="choose-bbs-standard">Change standard</button>')}<iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "dark"}"></iframe>`;
   }
   function renderLegacyBbs() {
     const rows = bbsDraft?.bbs_items?.length
@@ -1520,13 +1520,13 @@
     if (window.matchMedia("(max-width: 760px)").matches) shell.classList.remove("sidebar-hidden");
     else sidebar.classList.remove("open");
     updateSidebarToggle();
-    try {
-      applyTheme(localStorage.getItem("bw_theme"));
-    } catch (error) {
-      applyTheme("light");
-      toast(`Could not load the saved theme preference: ${error.message}`);
-    }
   });
+  try {
+    applyTheme(localStorage.getItem("bw_theme"));
+  } catch (error) {
+    applyTheme("dark");
+    toast(`Could not load the saved theme preference: ${error.message}`);
+  }
   updateSidebarToggle();
   $("#year").textContent = new Date().getFullYear();
   window.addEventListener("keydown", e => {

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123c70">
+  <meta name="theme-color" content="#0b1728">
   <meta name="description" content="Civil engineering calculators, BBS, BOQ estimates, PDF drawing analysis and an AI civil assistant.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://*.supabase.co http://localhost:8000 http://127.0.0.1:8000; worker-src 'self' blob: https://cdnjs.cloudflare.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Buildwise — Civil Engineering Toolkit</title>
@@ -15,7 +15,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="./config.js"></script>
   <script defer src="./domain.js"></script>
-  <script defer src="./app.js?v=7"></script>
+  <script defer src="./app.js?v=8"></script>
 </head>
 <body class="auth-required">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -54,7 +54,7 @@
           <button class="button button-primary button-small" data-action="upgrade">Plans <span>✦</span></button>
           <button class="avatar avatar-button" data-action="account" aria-label="Account">⌁</button>
           <button class="home-button" type="button" data-action="go-home" aria-label="Home" title="Home"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 2 11h2v10h6v-6h4v6h6V11h2L12 3z"/></svg></button>
-          <button class="theme-toggle" id="themeToggle" type="button" aria-label="Enable dark mode" title="Enable dark mode"><span id="themeGlyph" aria-hidden="true">☾</span></button>
+          <button class="theme-toggle" id="themeToggle" type="button" aria-label="Enable light mode" title="Enable light mode"><span id="themeGlyph" aria-hidden="true">☀</span></button>
         </div>
       </header>
       <main id="main" tabindex="-1">
