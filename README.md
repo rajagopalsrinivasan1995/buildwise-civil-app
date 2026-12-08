@@ -51,7 +51,7 @@ Open `http://localhost:5500`. The frontend's `config.js` defaults the API to `ht
    supabase db push --remote
    ```
 
-3. Configure the **public** project URL and anon/publishable key in `config.js`. These values are visible in browser source; never add a service-role key there. Until configured, the site shows a setup notice instead of the sign-in/register form.
+3. Configure the **public** project URL and anon/publishable key in `config.js`. These values are visible in browser source; never add a service-role key there. The login page shows a setup notice and disables account controls until Supabase is configured.
 4. Configure backend environment variables from `.env.example`:
 
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The service-role key is backend-only and must never be added to `config.js`.

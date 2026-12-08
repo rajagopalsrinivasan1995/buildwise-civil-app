@@ -8,6 +8,9 @@
   const sidebarToggle = $("#menuToggle");
   const themeToggle = $("#themeToggle");
   const themeGlyph = $("#themeGlyph");
+  const authControls = $("#authControls");
+  const authPassword = $("#authPassword");
+  const authPasswordToggle = $("#authPasswordToggle");
   const cfg = window.BUILDWISE_CONFIG || {};
   const tools = [
     { id: "steel", title: "Rebar weight", icon: "⌁", desc: "Estimate theoretical steel weight by diameter, length and bar count." },
@@ -52,69 +55,89 @@
   };
   const gateMarkup = (what = "this feature") => `<div class="gate-card"><div class="gate-symbol">✦</div><h3>Premium entitlement required</h3><p>${esc(what)} is available to signed-in accounts with a verified Premium entitlement. New subscriptions are not available in this release.</p><button class="button button-primary" data-action="upgrade">View plan proposals <span>→</span></button><div class="notice">Access is checked against your Supabase account. Client-side settings cannot grant access.</div></div>`;
 
+  function setLoginFeedback(message, state = "") {
+    const feedback = $("#authFeedback");
+    feedback.dataset.state = state;
+    feedback.textContent = message;
+  }
+  function setPasswordVisibility(visible) {
+    authPassword.type = visible ? "text" : "password";
+    authPasswordToggle.setAttribute("aria-pressed", String(visible));
+    authPasswordToggle.title = visible ? "Hide password" : "Show password";
+  }
   function updateAuthGate() {
     const metadata = user?.user_metadata || {};
     const pendingRegistration = ["email_pending", "password"].includes(metadata.buildwise_registration_status);
     const pendingPasswordReset = ["phone", "password"].includes(metadata.buildwise_password_reset_status);
     const required = !user || Boolean(registrationDraft) || Boolean(recoveryDraft) || pendingRegistration || pendingPasswordReset;
     document.body.classList.toggle("auth-required", required);
+    $("#skipLink").href = required ? "#loginMain" : "#main";
     const closeButton = $(".modal-head [data-action='close-modal']");
-    if (closeButton) closeButton.hidden = required;
+    if (closeButton) closeButton.hidden = required && Boolean(user);
     return required;
   }
   function initializeBackend() {
-    if (cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase?.createClient) {
-      supabase = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-      supabase.auth.getSession().then(({ data, error }) => {
-        if (error) {
-          user = null;
-          updateAccount();
-          updateAuthGate();
-          render();
-          void accountModal();
-          return toast(`Could not check your sign-in session: ${error.message}`);
-        }
-        user = data.session?.user || null;
-        updateAuthGate();
-        void refreshAccount();
-        updateAccount();
-        render();
-        if (user) void resumeAuthFlow();
-        else void accountModal();
-      });
-      supabase.auth.onAuthStateChange((event, session) => {
-        user = session?.user || null; premium = false; updateAccount();
-        if (event === "PASSWORD_RECOVERY") {
-          recoveryDraft = { email: user?.email || "", phone: "" };
-          recoveryStage = "phone";
-        }
-        updateAuthGate();
-        if (event === "PASSWORD_RECOVERY") {
-          if (user) {
-            const authUser = user;
-            void supabase.auth.updateUser({
-              data: { ...user.user_metadata, buildwise_password_reset_status: "phone" }
-            }).then(({ data, error }) => {
-              if (error) toast(`Could not save password-reset progress: ${error.message}`);
-              else user = data.user || authUser;
-            });
-          }
-          showRecoveryPhoneForm();
-        }
-        if (user) {
-          setTimeout(() => void refreshAccount(), 0);
-          if (event === "SIGNED_IN") void resumeAuthFlow();
-        }
-        else {
-          render();
-          if (event === "SIGNED_OUT") void accountModal();
-        }
-      });
-    } else {
-      updateAccount();
-      updateAuthGate();
-      void accountModal();
+    updateAccount();
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
+      setLoginFeedback("Connect Supabase in config.js to enable sign-in.");
+      return;
     }
+    if (!window.supabase?.createClient) {
+      setLoginFeedback("Could not load the sign-in service. Refresh the page to try again.", "error");
+      return;
+    }
+    try {
+      supabase = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    } catch (error) {
+      setLoginFeedback(`Could not start sign-in: ${error.message}`, "error");
+      return;
+    }
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) throw error;
+      user = data.session?.user || null;
+      setLoginFeedback("");
+      updateAuthGate();
+      void refreshAccount();
+      updateAccount();
+      render();
+      if (user) void resumeAuthFlow();
+    }).catch(error => {
+      setLoginFeedback(`Could not check your sign-in session: ${error.message}`, "error");
+    }).finally(() => { authControls.disabled = false; });
+    supabase.auth.onAuthStateChange((event, session) => {
+      user = session?.user || null;
+      premium = false;
+      updateAccount();
+      if (event === "SIGNED_OUT") {
+        registrationDraft = null;
+        recoveryDraft = null;
+        recoveryStage = "";
+        setLoginFeedback("");
+        $("#modal").close();
+      }
+      if (event === "PASSWORD_RECOVERY") {
+        recoveryDraft = { email: user?.email || "", phone: "" };
+        recoveryStage = "phone";
+      }
+      updateAuthGate();
+      if (event === "SIGNED_OUT") $("#loginMain").focus();
+      if (event === "PASSWORD_RECOVERY") {
+        if (user) {
+          const authUser = user;
+          void supabase.auth.updateUser({
+            data: { ...user.user_metadata, buildwise_password_reset_status: "phone" }
+          }).then(({ data, error }) => {
+            if (error) toast(`Could not save password-reset progress: ${error.message}`);
+            else user = data.user || authUser;
+          });
+        }
+        showRecoveryPhoneForm();
+      }
+      if (user) {
+        setTimeout(() => void refreshAccount(), 0);
+        if (event === "SIGNED_IN") void resumeAuthFlow();
+      } else render();
+    });
   }
   async function refreshAccount() {
     if (!user || !supabase) { premium = false; return; }
@@ -935,17 +958,12 @@
     $("#modal").classList.add("admin-dialog");
   }
   async function accountModal() {
-    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !supabase) {
-      modal(`<div class="notice">Supabase is not configured yet. Add your project URL and public anon key to <code>config.js</code>, apply the SQL migration, and deploy the Edge Functions. Do not put a service-role key in the browser.</div>`, "Connect your workspace");
-      return;
-    }
-    if (user) {
-      const { data: admin, error } = await supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle();
-      if (error) return toast(`Could not load account permissions: ${error.message}`);
-      modal(`<p class="muted" style="font-size:12px">Signed in as <strong>${esc(user.email)}</strong></p><p class="muted" style="font-size:11px">Plan: <strong>${premium ? "Premium" : "Free"}</strong></p><div class="toolbar">${admin ? '<button class="button button-primary" data-action="admin-dashboard">Admin dashboard</button>' : ""}<button class="button button-outline" type="button" data-action="edit-mobile-number">Update mobile number</button><button class="button button-outline" data-action="signout">Sign out</button><button class="button button-outline" style="color:#a33636" data-action="delete-account">Delete account &amp; data</button></div><p class="modal-help">Deleting your account permanently removes its Buildwise project, calculation, schedule and entitlement records. Payment-provider/audit retention may be subject to applicable obligations.</p>`, "Account");
-      return;
-    }
-    modal(`<form class="modal-form" id="authForm"><div class="field"><label for="authEmail">Email address</label><input type="email" id="authEmail" required autocomplete="email" placeholder="you@example.com"></div><div class="field"><label for="authPassword">Password</label><input type="password" id="authPassword" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></div><button class="button button-primary" type="submit">Sign in</button><button class="button button-outline" type="button" data-action="register">Create account</button><button class="text-button" type="button" data-action="forgot-password">Forgot password?</button></form><p class="modal-help">Sign in with your registered email and password. New accounts confirm email, then set a password.</p>`, "Sign in to Buildwise");
+    if (!user || !supabase) return;
+    const accountUser = user;
+    const { data: admin, error } = await supabase.from("admin_users").select("user_id").eq("user_id", accountUser.id).maybeSingle();
+    if (user?.id !== accountUser.id) return;
+    if (error) return toast(`Could not load account permissions: ${error.message}`);
+    modal(`<p class="muted" style="font-size:12px">Signed in as <strong>${esc(user.email)}</strong></p><p class="muted" style="font-size:11px">Plan: <strong>${premium ? "Premium" : "Free"}</strong></p><div class="toolbar">${admin ? '<button class="button button-primary" data-action="admin-dashboard">Admin dashboard</button>' : ""}<button class="button button-outline" type="button" data-action="edit-mobile-number">Update mobile number</button><button class="button button-outline" data-action="signout">Sign out</button><button class="button button-outline" style="color:#a33636" data-action="delete-account">Delete account &amp; data</button></div><p class="modal-help">Deleting your account permanently removes its Buildwise project, calculation, schedule and entitlement records. Payment-provider/audit retention may be subject to applicable obligations.</p>`, "Account");
   }
   function showMobileNumberForm() {
     if (updateAuthGate()) return;
@@ -1308,7 +1326,7 @@
       try { await resendRecoverySmsOtp(); } catch (error) { toast(error.message || "Could not resend SMS OTP."); }
     }
     else if (action === "close-modal") {
-      if (updateAuthGate()) return;
+      if (updateAuthGate() && user) return;
       $("#modal").close();
     }
     else if (action === "select-bbs-standard") {
@@ -1421,7 +1439,7 @@
       if (prompt('Type DELETE to confirm account deletion:') !== "DELETE") return toast("Deletion cancelled.");
       const { error } = await supabase.functions.invoke("delete-account", { body: { confirmation:"DELETE" } });
       if (error) return toast(`Account deletion failed: ${error.message}`);
-      await supabase.auth.signOut({ scope:"local" }); user=null; premium=false; updateAccount(); updateAuthGate(); setView("home"); await accountModal(); toast("Account and Buildwise data deleted.");
+      await supabase.auth.signOut({ scope:"local" }); user=null; premium=false; updateAccount(); updateAuthGate(); setView("home"); toast("Account and Buildwise data deleted.");
     }
   });
   document.addEventListener("submit", async event => {
@@ -1464,9 +1482,31 @@
       try { await finishPasswordRecovery($("#recoveryPassword").value, $("#recoveryConfirmPassword").value); } catch (error) { toast(error.message || "Could not reset the password."); }
     }
     if (event.target.id === "authForm") {
-      event.preventDefault(); const email=$("#authEmail").value, password=$("#authPassword").value;
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if(error) toast(error.message); else { user = data.user; await logActivity("sign_in"); $("#modal").close(); toast("Signed in."); }
+      event.preventDefault();
+      if (!supabase || authControls.disabled) return;
+      const email = $("#authEmail").value.trim();
+      const password = authPassword.value;
+      const submitLabel = $("#authSubmitLabel");
+      authControls.disabled = true;
+      submitLabel.textContent = "Signing in…";
+      setLoginFeedback("");
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        user = data.user;
+        event.target.reset();
+        setPasswordVisibility(false);
+        void logActivity("sign_in");
+        if (!updateAuthGate()) {
+          $("#main").focus();
+          toast("Signed in.");
+        }
+      } catch (error) {
+        setLoginFeedback(error.message || "Could not sign in. Try again.", "error");
+      } finally {
+        authControls.disabled = false;
+        submitLabel.textContent = "Sign in";
+      }
     }
   });
   document.addEventListener("reset", event => {
@@ -1528,7 +1568,8 @@
     toast(`Could not load the saved theme preference: ${error.message}`);
   }
   updateSidebarToggle();
-  $("#year").textContent = new Date().getFullYear();
+  $("#loginYear").textContent = $("#year").textContent = new Date().getFullYear();
+  authPasswordToggle.addEventListener("click", () => setPasswordVisibility(authPassword.type === "password"));
   window.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       sidebar.classList.remove("open");
@@ -1536,7 +1577,13 @@
     }
   });
   $("#modal").addEventListener("cancel", event => {
-    if (updateAuthGate()) event.preventDefault();
+    if (updateAuthGate() && user) event.preventDefault();
+  });
+  $("#modal").addEventListener("close", () => {
+    if (user) return;
+    registrationDraft = null;
+    recoveryDraft = null;
+    recoveryStage = "";
   });
   initializeBackend();
   render();
