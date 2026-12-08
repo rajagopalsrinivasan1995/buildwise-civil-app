@@ -620,7 +620,7 @@
       <div class="field"><label for="registerEmail">Gmail / email address</label><input id="registerEmail" type="email" required autocomplete="email"></div>
       <div class="field"><label for="registerPhone">Mobile number</label><input id="registerPhone" type="tel" required autocomplete="tel" placeholder="+91 9876543210"></div>
       <button class="button button-primary" type="submit">Send email confirmation link</button>
-    </form><p class="modal-help">Click the confirmation link sent by email, then set and confirm your password. Your mobile number is not verified by SMS; only its last four digits are shown in account screens.</p>`, "Create your account");
+    </form><p class="modal-help">Click the confirmation link sent by email, then set and confirm your password. Workspace admins can view the mobile number you provide.</p>`, "Create your account");
   }
   function showRegistrationLinkSent(email) {
     modal(`<div class="notice">A confirmation email was sent to <strong>${esc(email)}</strong>. Open the link in that email on this device to continue registration.</div><p class="modal-help">After the link confirms your email, this page will ask you to set and confirm a password.</p>`, "Check your email");
@@ -629,7 +629,9 @@
     modal(`<div class="notice">If registration is still pending for <strong>${esc(email)}</strong>, a fresh confirmation link was sent. Use the details from the original registration. If the account is already complete, return to sign in.</div>`, "Check your email");
   }
   function showRegistrationPasswordForm() {
+    const mobileField = registrationDraft?.mobileNumber ? "" : `<div class="field"><label for="registerConfirmedPhone">Re-enter your mobile number</label><input id="registerConfirmedPhone" type="tel" required autocomplete="tel" placeholder="+91 9876543210"></div>`;
     modal(`<form class="modal-form" id="registrationPasswordForm">
+      ${mobileField}
       <div class="field"><label for="registerPassword">Password</label><input id="registerPassword" type="password" minlength="8" required autocomplete="new-password"></div>
       <div class="field"><label for="registerConfirmPassword">Confirm password</label><input id="registerConfirmPassword" type="password" minlength="8" required autocomplete="new-password"></div>
       <button class="button button-primary" type="submit">Complete registration</button>
@@ -645,7 +647,7 @@
       birthDate,
       username: $("#registerUsername").value.trim(),
       email: $("#registerEmail").value.trim().toLowerCase(),
-      mobileLast4: phone.replace(/\D/g, "").slice(-4)
+      mobileNumber: phone
     };
     if (!draft.name) throw new Error("Enter your full name.");
     const { data: available, error: usernameError } = await supabase.rpc("is_username_available", { p_username: draft.username });
@@ -667,7 +669,7 @@
           name: draft.name,
           username: draft.username,
           birth_date: draft.birthDate,
-          pending_mobile_last4: draft.mobileLast4,
+          pending_mobile: draft.mobileNumber,
           buildwise_registration_status: "email_pending"
         }
       }
@@ -694,16 +696,13 @@
   function registrationDraftFromUser(authUser) {
     const metadata = authUser?.user_metadata || {};
     if (!authUser?.email || !metadata.name || !metadata.username || !metadata.birth_date) return null;
-    const storedLast4 = String(metadata.pending_mobile_last4 || "").replace(/\D/g, "");
-    const legacyMobile = String(metadata.pending_mobile || "").replace(/\D/g, "");
-    const mobileLast4 = storedLast4.length === 4 ? storedLast4 : legacyMobile.slice(-4);
-    if (mobileLast4.length !== 4) return null;
+    const pendingMobile = String(metadata.pending_mobile || "");
     return {
       name: metadata.name,
       birthDate: metadata.birth_date,
       username: metadata.username,
       email: authUser.email,
-      mobileLast4
+      mobileNumber: /^\+[1-9]\d{7,14}$/.test(pendingMobile) ? pendingMobile : ""
     };
   }
   async function resumeAuthFlow() {
@@ -750,14 +749,15 @@
   async function completeRegistration(password, confirmation) {
     if (!registrationDraft || !user) throw new Error("Registration expired. Sign in and start again.");
     if (password !== confirmation) throw new Error("Passwords do not match.");
+    const mobileNumber = registrationDraft.mobileNumber || normalizePhone($("#registerConfirmedPhone").value);
     const { data: passwordUpdate, error: passwordError } = await supabase.auth.updateUser({ password });
     if (passwordError) throw passwordError;
     user = passwordUpdate.user || user;
-    const { error: profileError } = await supabase.rpc("complete_buildwise_registration", {
+    const { error: profileError } = await supabase.rpc("complete_buildwise_registration_with_mobile", {
       p_display_name: registrationDraft.name,
       p_username: registrationDraft.username,
       p_birth_date: registrationDraft.birthDate,
-      p_mobile_last4: registrationDraft.mobileLast4
+      p_mobile_number: mobileNumber
     });
     if (profileError) {
       if (profileError.code === "23505") throw new Error("That username already exists. Choose another username and restart registration.");
@@ -883,7 +883,7 @@
     if (adminError) return toast(`Could not verify admin access: ${adminError.message}`);
     if (!admin) return toast("Admin access is not enabled for this account.");
     const [profilesResult, eventsResult] = await Promise.all([
-      supabase.from("profiles").select("user_id,email,username,display_name,birth_date,mobile_last4,created_at").eq("registration_complete", true).order("created_at", { ascending: false }),
+      supabase.from("profiles").select("user_id,email,username").eq("registration_complete", true).order("created_at", { ascending: false }),
       supabase.from("activity_events").select("id,user_id,event_type,context,created_at").order("created_at", { ascending: false }).limit(500)
     ]);
     if (profilesResult.error || eventsResult.error) {
@@ -892,21 +892,38 @@
     }
     const profiles = profilesResult.data || [];
     const names = new Map(profiles.map(profile => [profile.user_id, profile]));
-    const completedUsers = new Set(profiles.map(profile => profile.user_id));
-    const events = (eventsResult.data || []).filter(entry => completedUsers.has(entry.user_id));
-    const lastLogin = new Map();
-    for (const entry of events) if (entry.event_type === "sign_in" && !lastLogin.has(entry.user_id)) lastLogin.set(entry.user_id, entry.created_at);
-    const usersTable = `<h3>Registered users (${profiles.length})</h3><div class="table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>DOB</th><th>Age</th><th>Mobile</th><th>Last login</th><th>Joined</th></tr></thead><tbody>${profiles.map(profile => {
-      const age = profile.birth_date ? ageFromBirthDate(profile.birth_date) : "—";
-      const dob = profile.birth_date ? new Date(`${profile.birth_date}T00:00:00`).toLocaleDateString("en-IN") : "—";
-      const signedInAt = lastLogin.get(profile.user_id);
-      return `<tr><td>${esc(profile.display_name || "—")}</td><td>${esc(profile.username || "—")}</td><td>${esc(profile.email || "—")}</td><td>${esc(dob)}</td><td>${esc(age)}</td><td>${profile.mobile_last4 ? `•••• ${esc(profile.mobile_last4)}` : "—"}</td><td>${signedInAt ? new Date(signedInAt).toLocaleString("en-IN") : "—"}</td><td>${profile.created_at ? new Date(profile.created_at).toLocaleString("en-IN") : "—"}</td></tr>`;
-    }).join("")}</tbody></table></div>`;
-    const eventsTable = `<h3>Recent activity (latest ${events.length})</h3><div class="table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Action</th><th>Details</th><th>Time</th></tr></thead><tbody>${events.slice(0, 200).map(entry => {
+    const events = (eventsResult.data || []).filter(entry => names.has(entry.user_id)).slice(0, 200);
+    const eventsTable = `<h3>Recent activity (${events.length})</h3><div class="table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Action</th><th>Details</th><th>Time</th></tr></thead><tbody>${events.map(entry => {
       const profile = names.get(entry.user_id);
       return `<tr><td>${esc(profile?.username || profile?.email || entry.user_id)}</td><td>${esc(entry.event_type)}</td><td>${esc(JSON.stringify(entry.context || {}))}</td><td>${new Date(entry.created_at).toLocaleString("en-IN")}</td></tr>`;
     }).join("") || '<tr><td colspan="4">No activity recorded yet.</td></tr>'}</tbody></table></div>`;
-    modal(`${usersTable}${eventsTable}`, "Admin dashboard");
+    modal(`<div class="toolbar"><button class="button button-primary" type="button" data-action="login-credentials">Login Credentials</button></div>${eventsTable}`, "Admin dashboard");
+    $("#modal").classList.add("admin-dialog");
+  }
+  async function openLoginCredentials(offset) {
+    if (!user || !supabase) return;
+    const userId = user.id;
+    const { data, error } = await supabase.rpc("get_buildwise_login_credentials", { p_offset: offset });
+    if (user?.id !== userId) return;
+    if (error) return toast(`Could not load login credentials: ${error.message}`);
+
+    const pageSize = 50;
+    const profiles = (data || []).slice(0, pageSize);
+    const rows = profiles.map(profile => {
+      const age = profile.birth_date ? ageFromBirthDate(profile.birth_date) : "—";
+      const dob = profile.birth_date ? new Date(`${profile.birth_date}T00:00:00`).toLocaleDateString("en-IN") : "—";
+      const joined = profile.created_at ? new Date(profile.created_at).toLocaleString("en-IN") : "—";
+      const lastSignIn = profile.last_sign_in_at ? new Date(profile.last_sign_in_at).toLocaleString("en-IN") : "—";
+      const mobile = profile.mobile_number || "Full number needed";
+      return `<tr><td>${esc(profile.display_name || "—")}</td><td>${esc(profile.username || "—")}</td><td>${esc(profile.email || "—")}</td><td>${esc(dob)}</td><td>${esc(age)}</td><td>${esc(mobile)}</td><td>${esc(lastSignIn)}</td><td>${esc(joined)}</td></tr>`;
+    }).join("");
+    const previous = offset > 0 ? `<button class="button button-outline" type="button" data-action="login-credentials" data-offset="${offset - pageSize}">Previous</button>` : "";
+    const next = data?.length > pageSize ? `<button class="button button-outline" type="button" data-action="login-credentials" data-offset="${offset + pageSize}">Next</button>` : "";
+    modal(`<div class="toolbar"><button class="button button-outline" type="button" data-action="admin-dashboard">Admin dashboard</button></div>
+      <h3>${profiles.length ? `Registered users ${offset + 1}–${offset + profiles.length}` : "Registered users"}</h3>
+      <div class="table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>DOB</th><th>Age</th><th>Mobile</th><th>Last sign-in</th><th>Joined</th></tr></thead><tbody>${rows || '<tr><td colspan="8">No registered users to display.</td></tr>'}</tbody></table></div>
+      ${profiles.some(profile => !profile.mobile_number) ? '<p class="modal-help">Users marked “Full number needed” can save their number under Account → Update mobile number.</p>' : ""}
+      ${previous || next ? `<div class="toolbar">${previous}${next}</div>` : ""}`, "Login Credentials");
     $("#modal").classList.add("admin-dialog");
   }
   async function accountModal() {
@@ -917,10 +934,18 @@
     if (user) {
       const { data: admin, error } = await supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle();
       if (error) return toast(`Could not load account permissions: ${error.message}`);
-      modal(`<p class="muted" style="font-size:12px">Signed in as <strong>${esc(user.email)}</strong></p><p class="muted" style="font-size:11px">Plan: <strong>${premium ? "Premium" : "Free"}</strong></p><div class="toolbar">${admin ? '<button class="button button-primary" data-action="admin-dashboard">Admin dashboard</button>' : ""}<button class="button button-outline" data-action="signout">Sign out</button><button class="button button-outline" style="color:#a33636" data-action="delete-account">Delete account &amp; data</button></div><p class="modal-help">Deleting your account permanently removes its Buildwise project, calculation, schedule and entitlement records. Payment-provider/audit retention may be subject to applicable obligations.</p>`, "Account");
+      modal(`<p class="muted" style="font-size:12px">Signed in as <strong>${esc(user.email)}</strong></p><p class="muted" style="font-size:11px">Plan: <strong>${premium ? "Premium" : "Free"}</strong></p><div class="toolbar">${admin ? '<button class="button button-primary" data-action="admin-dashboard">Admin dashboard</button>' : ""}<button class="button button-outline" type="button" data-action="edit-mobile-number">Update mobile number</button><button class="button button-outline" data-action="signout">Sign out</button><button class="button button-outline" style="color:#a33636" data-action="delete-account">Delete account &amp; data</button></div><p class="modal-help">Deleting your account permanently removes its Buildwise project, calculation, schedule and entitlement records. Payment-provider/audit retention may be subject to applicable obligations.</p>`, "Account");
       return;
     }
     modal(`<form class="modal-form" id="authForm"><div class="field"><label for="authEmail">Email address</label><input type="email" id="authEmail" required autocomplete="email" placeholder="you@example.com"></div><div class="field"><label for="authPassword">Password</label><input type="password" id="authPassword" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></div><button class="button button-primary" type="submit">Sign in</button><button class="button button-outline" type="button" data-action="register">Create account</button><button class="text-button" type="button" data-action="forgot-password">Forgot password?</button></form><p class="modal-help">Sign in with your registered email and password. New accounts confirm email, then set a password.</p>`, "Sign in to Buildwise");
+  }
+  function showMobileNumberForm() {
+    if (updateAuthGate()) return;
+    modal(`<form class="modal-form" id="mobileNumberForm">
+      <div class="field"><label for="accountMobileNumber">Mobile number</label><input id="accountMobileNumber" type="tel" required autocomplete="tel" placeholder="+91 9876543210"></div>
+      <button class="button button-primary" type="submit">Save mobile number</button>
+      <button class="button button-outline" type="button" data-action="account">Back to account</button>
+    </form><p class="modal-help">Workspace admins can view this number in Login Credentials.</p>`, "Update mobile number");
   }
   async function saveResult() {
     if (!premium || !user || !lastResult || lastResult.toolId !== activeTool) return toast("Sign in with Premium to save this calculation.");
@@ -1259,15 +1284,18 @@
     if (nav) { setView(nav.dataset.view); return; }
     const card = event.target.closest("[data-open-tool]");
     if (card) { const id = card.dataset.openTool; setView(id === "bbs" ? "bbs" : id === "drawing" ? "drawing" : "tool", id); return; }
-    const action = event.target.closest("[data-action]")?.dataset.action;
+    const actionControl = event.target.closest("[data-action]");
+    const action = actionControl?.dataset.action;
     if (!action) return;
     if (action === "open-calculators") setView("calculators");
     else if (action === "go-home") setView("home");
     else if (action === "upgrade") setView("upgrade");
     else if (action === "account") await accountModal();
     else if (action === "register") showRegistrationForm();
+    else if (action === "edit-mobile-number") showMobileNumberForm();
     else if (action === "forgot-password") showRecoveryForm();
     else if (action === "admin-dashboard") await openAdminPanel();
+    else if (action === "login-credentials") await openLoginCredentials(Math.max(0, Number.parseInt(actionControl.dataset.offset, 10) || 0));
     else if (action === "recovery-resend-sms") {
       try { await resendRecoverySmsOtp(); } catch (error) { toast(error.message || "Could not resend SMS OTP."); }
     }
@@ -1400,6 +1428,16 @@
     if (event.target.id === "registrationPasswordForm") {
       event.preventDefault();
       try { await completeRegistration($("#registerPassword").value, $("#registerConfirmPassword").value); } catch (error) { toast(error.message || "Could not complete registration."); }
+    }
+    if (event.target.id === "mobileNumberForm") {
+      event.preventDefault();
+      try {
+        const mobileNumber = normalizePhone($("#accountMobileNumber").value);
+        const { error } = await supabase.rpc("save_buildwise_mobile_number", { p_mobile_number: mobileNumber });
+        if (error) throw error;
+        await accountModal();
+        toast("Mobile number saved.");
+      } catch (error) { toast(error.message || "Could not save your mobile number."); }
     }
     if (event.target.id === "recoveryStartForm") {
       event.preventDefault();

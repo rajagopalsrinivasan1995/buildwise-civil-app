@@ -61,7 +61,7 @@ Open `http://localhost:5500`. The frontend's `config.js` defaults the API to `ht
 6. Deploy the FastAPI API using Render's included `render.yaml`, or configure Vercel with `api/index.py` as the Python ASGI entry point. Set secrets in the hosting provider rather than committing `.env`.
 7. Leave Razorpay checkout disabled. The Free/Starter/Professional/Business pricing cards are informational; subscription order creation, entitlements and payment webhooks are deferred to Phase 5 and must be updated for the new plan keys and amounts before activation. If the legacy payment function was deployed earlier, redeploy `create-payment-order` so it returns a disabled response instead of creating orders with outdated prices.
 
-8. For registration, users follow the email confirmation link and then set and confirm a password. Supabase creates a pending Auth row at signup; the admin user list hides it until registration is complete. Retrying an unfinished signup resends its confirmation link. The supplied mobile number is not SMS-verified; only its final four digits are saved to the profile and shown in account screens. Password reset still uses an email reset link followed by a mobile SMS OTP. Enter Indian mobile numbers as `+91` plus the 10-digit number, or use another country code in E.164 format.
+8. For registration, users follow the email confirmation link and then set and confirm a password. Supabase creates a pending Auth row at signup; the admin user list hides it until registration is complete. Retrying an unfinished signup resends its confirmation link. The mobile number is saved for the admin view when registration is complete. Existing users with only a four-digit suffix can enter their full number under **Account → Update mobile number**. This number is self-reported. Password reset uses an email link followed by an SMS OTP for the Auth account. Enter Indian mobile numbers as `+91` plus the 10-digit number, or use another country code in E.164 format.
 9. Create the intended admin account through the app and verify its email. Then, in the Supabase SQL editor, grant admin access to that account by its exact email:
 
    ```sql
@@ -70,7 +70,7 @@ Open `http://localhost:5500`. The frontend's `config.js` defaults the API to `ht
    on conflict (user_id) do nothing;
    ```
 
-   Replace the example email with the verified admin account email. Only a Supabase project administrator should run this query. The admin dashboard then lists registered profiles (with masked mobile numbers) and the latest 200 recorded activity events. Activity records contain action/screen names, not form values or passwords.
+   Replace the example email with the verified admin account email. Only a Supabase project administrator should run this query. From **Account**, open **Admin dashboard** and select **Login Credentials** to see completed registrations, full mobile numbers and the latest sign-in from Supabase Auth. The list uses the saved registration number first, then checks for a verified Auth phone consistent with the profile. If only the four-digit suffix was saved, the list shows **Full number needed** until the user saves their number. The **Admin dashboard** shows up to 200 recent activity events with action or screen names.
 
 The configured Supabase and API domains must be allowed by the Content Security Policy in `index.html`; edit `connect-src` for the exact deployed API origin.
 
