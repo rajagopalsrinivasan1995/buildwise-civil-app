@@ -3,9 +3,10 @@
 
   const app = window.RebarApp = window.RebarApp || {};
 
-  const requestedStandard = new URLSearchParams(window.location.search).get("standard");
+  const params = new URLSearchParams(window.location.search);
+  const requestedStandard = params.get("standard");
   const STANDARD = requestedStandard === "india" ? "india" : "us";
-  const requestedTheme = new URLSearchParams(window.location.search).get("theme");
+  const requestedTheme = params.get("theme");
   if (typeof document !== "undefined") {
     document.documentElement.dataset.theme = requestedTheme === "dark" ? "dark" : "light";
     window.addEventListener("storage", event => {
@@ -160,7 +161,8 @@
   app.normalizeSavedValue = normalizeSavedValue;
   app.initializeStandardUi = function initializeStandardUi() {
     const body = document.body;
-    body.classList.add("rebar-embedded", IS_INDIA ? "standard-india" : "standard-us");
+    body.classList.add(IS_INDIA ? "standard-india" : "standard-us");
+    body.classList.toggle("rebar-embedded", params.get("embedded") === "1");
     const login = document.getElementById("login-screen");
     if (login) login.hidden = true;
     const hookMenu = document.getElementById("hook-values-menu-item");

@@ -19,6 +19,22 @@
   font-weight: 650;
 }
 
-body.rebar-embedded .page {
+.page {
   padding-top: 16px;
+}
+
+@media screen {
+  body.rebar-embedded .page {
+    padding: 12px clamp(12px, 2vw, 24px) 20px;
+  }
+
+  body.rebar-embedded .full-page-setup {
+    min-height: 0;
+    padding: 0;
+  }
+
+  body.rebar-embedded .setup-topbar {
+    top: 0;
+    margin-bottom: 10px;
+  }
 }

@@ -543,7 +543,7 @@
       return `${pageHeading("TOOLS / BBS", "Bar bending schedule", "Choose the measurement standard for this takeoff. You will be asked each time you open BBS.")}<section class="panel bbs-standard-picker"><h2>Select a standard</h2><p class="muted">The takeoff worksheet and its editing, project, export and report controls are available in either mode.</p><div class="bbs-standard-options"><button class="button button-primary" data-action="select-bbs-standard" data-standard="india">Indian standard <span>Metric · mm / kg</span></button><button class="button button-outline" data-action="select-bbs-standard" data-standard="us">US standard <span>Imperial · ft / lb · ACI hooks</span></button></div><p class="notice">Indian mode uses nominal metric bar diameters and theoretical weight d²/162 kg/m. Hook and bend lengths must be entered manually; no Indian code edition or hook-rule table is applied. Engineer verification is required.</p></section>`;
     }
     const standardName = bbsStandard === "india" ? "Indian metric" : "US imperial";
-    return `${pageHeading("TOOLS / BBS", "Bar bending schedule", `${standardName} takeoff workspace. Use the same editing and reporting controls in both standards.`, '<button class="button button-outline button-small" data-action="choose-bbs-standard">Change standard</button>')}<iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "dark"}"></iframe>`;
+    return `<div class="bbs-workspace-heading"><button type="button" class="button button-outline button-small" data-action="choose-bbs-standard"><span aria-hidden="true">←</span> Back to standards</button><h1>${standardName} takeoff</h1></div><iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "dark"}&amp;v=2"></iframe>`;
   }
   function renderLegacyBbs() {
     const rows = bbsDraft?.bbs_items?.length
@@ -590,6 +590,7 @@
   }
   function render() {
     if (!root) return;
+    shell.classList.toggle("bbs-workspace-open", activeView === "bbs" && Boolean(bbsStandard) && !bbsDraft);
     if (activeView === "home") root.innerHTML = renderHome();
     else if (activeView === "calculators") root.innerHTML = renderCatalog();
     else if (activeView === "tool") root.innerHTML = renderCalculator(activeTool);
@@ -1334,11 +1335,14 @@
       if (!["india", "us"].includes(standard)) return toast("Choose a supported BBS standard.");
       bbsStandard = standard;
       render();
+      $('[data-action="choose-bbs-standard"]', root)?.focus();
     }
     else if (action === "choose-bbs-standard") {
       if (!confirmBbsLeave()) return;
+      const previousStandard = bbsStandard;
       bbsStandard = null;
       render();
+      $(`[data-action="select-bbs-standard"][data-standard="${previousStandard}"]`, root)?.focus();
     }
     else if (action === "add-cost-row") $("#costTable tbody").insertAdjacentHTML("beforeend", costRow());
     else if (action === "remove-cost-row") event.target.closest("tr")?.remove();

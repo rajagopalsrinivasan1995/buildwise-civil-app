@@ -28,13 +28,62 @@
   opacity: .85;
 }
 
-.bbs-takeoff-frame {
-  display: block;
-  width: 100%;
-  min-height: 78vh;
-  border: 1px solid #dce4ef;
-  border-radius: 10px;
-  background: #edf3f7;
+@media screen {
+  .bbs-workspace-open {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .bbs-workspace-open .main-column {
+    min-height: 0;
+  }
+
+  .bbs-workspace-open .topbar {
+    flex-shrink: 0;
+  }
+
+  .bbs-workspace-open #main,
+  .bbs-workspace-open #viewRoot {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .bbs-workspace-open #main {
+    max-width: none;
+    padding: 12px clamp(12px, 2vw, 28px);
+  }
+
+  .bbs-workspace-open .app-footer {
+    display: none;
+  }
+
+  .bbs-workspace-heading {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 10px;
+  }
+
+  .bbs-workspace-heading h1 {
+    margin: 0;
+    color: var(--ink);
+    font: 800 clamp(17px, 2vw, 22px) Manrope, sans-serif;
+  }
+
+  .bbs-takeoff-frame {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--white);
+  }
 }
 
 @media (max-width: 560px) {
