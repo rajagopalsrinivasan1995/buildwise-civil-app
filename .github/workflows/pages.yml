@@ -28,8 +28,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: npm test
       - run: python -m unittest discover -s tests -p "test_*.py" -v
-      - run: npm run build
       - run: node scripts/package-pages.js
+      - run: npm run build -- _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
