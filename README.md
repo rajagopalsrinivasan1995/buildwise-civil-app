@@ -17,7 +17,13 @@ Responsive civil engineering toolkit with a plain HTML/CSS/JavaScript frontend, 
 - FastAPI authenticates Supabase sessions, validates requests, enforces AI quotas before provider calls, and keeps Gemini credentials server-side.
 - Static build checks, calculator formula/boundary tests and API tests.
 
-## Run and validate locally
+## Run Buildwise in your browser
+
+With Node.js 18 or later, run `npm.cmd start` in Windows PowerShell (`npm start` in other shells) and open `http://localhost:5500`. The command serves the packaged frontend. Restart it after editing frontend files to refresh the package.
+
+In Chrome or Edge, choose **Install Buildwise** from the address bar or browser menu when available. The installed app opens in its own window. Keep the local server running when using the local installation. Sign-in and CDN libraries use the internet, and the AI tools also need the configured API.
+
+## Run the API and validate locally
 
 Requires Node.js 18+ and Python 3.12+.
 
@@ -32,13 +38,7 @@ Copy-Item .env.example .env
 uvicorn api.main:app --reload --port 8000
 ```
 
-In a second terminal, serve the frontend from the workspace root:
-
-```powershell
-py -m http.server 5500
-```
-
-Open `http://localhost:5500`. The frontend's `config.js` defaults the API to `http://localhost:8000`. Frontend CDN libraries require an internet connection.
+Run `npm.cmd start` in a second PowerShell terminal to serve the frontend. The frontend's `config.js` defaults the API to `http://localhost:8000`.
 
 ## Supabase setup
 
