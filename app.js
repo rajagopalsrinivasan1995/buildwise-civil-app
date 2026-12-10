@@ -23,10 +23,18 @@
     { id: "bbs", title: "Bar bending schedule", icon: "⌗", desc: "Prepare editable bar marks, cutting lengths and theoretical weights." },
     { id: "drawing", title: "PDF drawing measure", icon: "▧", desc: "View a local PDF and measure calibrated lengths or areas." }
   ];
+  const toolViews = new Set(["assistant", "analyzer", "bbs", "drawing"]);
+  const launchParams = new URLSearchParams(window.location.search);
+  const launchTool = launchParams.get("tool");
+  const siteTitle = document.title;
   let supabase = null, user = null, premium = false, registrationDraft = null, recoveryDraft = null;
   let accountProfile = null;
   let authFlowResumePromise = null, recoveryStage = "";
   let activeView = "home", activeTool = "steel", lastResult = null, lastAiReport = null, bbsDraft = null, bbsStandard = null, boqState = null;
+  let recentCalculation = null;
+  let linkedResultDate = launchParams.get("result");
+  let requestedResult = false;
+  const calculationChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("buildwise-calculations") : null;
   let quotaStatus = null;
   const measurement = { pdf: null, page: 1, zoom: 1, pageScales: {}, knownScale: null, mode: "", points: [], result: "" };
   const fmt = (n, digits = 2) => Number(n).toLocaleString("en-IN", { maximumFractionDigits: digits });
@@ -74,6 +82,10 @@
     $("#skipLink").href = required ? "#loginMain" : "#main";
     const closeButton = $(".modal-head [data-action='close-modal']");
     if (closeButton) closeButton.hidden = required && Boolean(user);
+    if (!required && linkedResultDate && !requestedResult) {
+      requestedResult = true;
+      calculationChannel?.postMessage({ userId: user.id, requestedDate: linkedResultDate });
+    }
     return required;
   }
   function initializeBackend() {
@@ -105,8 +117,14 @@
       setLoginFeedback(`Could not check your sign-in session: ${error.message}`, "error");
     }).finally(() => { authControls.disabled = false; });
     supabase.auth.onAuthStateChange((event, session) => {
-      user = session?.user || null;
-      premium = false;
+      const nextUser = session?.user || null;
+      const accountChanged = user?.id !== nextUser?.id;
+      if (accountChanged) {
+        premium = false;
+        lastResult = null;
+        recentCalculation = null;
+      }
+      user = nextUser;
       updateAccount();
       if (event === "SIGNED_OUT") {
         registrationDraft = null;
@@ -133,10 +151,11 @@
         }
         showRecoveryPhoneForm();
       }
+      if (accountChanged || event === "SIGNED_OUT") render();
       if (user) {
         setTimeout(() => void refreshAccount(), 0);
         if (event === "SIGNED_IN") void resumeAuthFlow();
-      } else render();
+      }
     });
   }
   async function refreshAccount() {
@@ -148,8 +167,11 @@
     ]);
     if (user?.id !== userId) return;
     if (!profile.error) accountProfile = { userId, username: profile.data?.username };
-    premium = !!(data && (!data.expires_at || new Date(data.expires_at) > new Date()));
-    updateAccount(); render();
+    const entitled = !!(data && (!data.expires_at || new Date(data.expires_at) > new Date()));
+    const planChanged = premium !== entitled;
+    premium = entitled;
+    updateAccount();
+    if (planChanged && ["home", "calculators", "tool", "history"].includes(activeView)) render();
   }
   function updateAccount() {
     const profileUsername = accountProfile?.userId === user?.id ? accountProfile?.username : null;
@@ -210,7 +232,9 @@
     if (tool) activeTool = tool;
     if (view === "bbs") { bbsStandard = null; bbsDraft = null; }
     document.querySelectorAll(".nav-link").forEach(n => n.classList.toggle("active", n.dataset.view === view || (view === "tool" && n.dataset.view === "calculators")));
-    $("#breadcrumbCurrent").textContent = view === "tool" ? tools.find(t => t.id === activeTool)?.title : ({ home: "Dashboard", calculators: "Calculators", assistant: "AI Civil Assistant", analyzer: "AI Drawing Analyzer", bbs: "Bar bending schedule", drawing: "Drawing viewer", history: "Project history", upgrade: "Plans" }[view] || "Dashboard");
+    const title = view === "tool" ? tools.find(t => t.id === activeTool)?.title : ({ home: "Dashboard", calculators: "Calculators", assistant: "AI Civil Assistant", analyzer: "AI Drawing Analyzer", bbs: "Bar bending schedule", drawing: "Drawing viewer", history: "Project history", upgrade: "Plans" }[view] || "Dashboard");
+    $("#breadcrumbCurrent").textContent = title;
+    document.title = view === "home" ? siteTitle : `${title} | Buildwise`;
     sidebar.classList.remove("open");
     updateSidebarToggle();
     render(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -218,12 +242,56 @@
   function pageHeading(kicker, title, description, actions = "") {
     return `<div class="page-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p>${description}</p></div><div class="heading-actions">${actions}</div></div>`;
   }
+  function toolLinkAttributes(id, title, resultDate) {
+    const params = new URLSearchParams({ tool: id });
+    if (resultDate) params.set("result", resultDate);
+    return `href="?${esc(params.toString())}" target="_blank" rel="noopener" aria-label="Open ${esc(title)} in a new tab"`;
+  }
   function toolCards(list = tools) {
-    return `<div class="tool-grid">${list.map(t => `<article class="tool-card" role="button" tabindex="0" data-open-tool="${t.id}" aria-label="Open ${esc(t.title)}"><div class="tool-top"><span class="tool-icon">${t.icon}</span><span class="tool-arrow">↗</span></div><h3>${esc(t.title)} ${t.premium ? '<i class="premium-mini">PRO</i>' : ""}</h3><p>${esc(t.desc)}</p></article>`).join("")}</div>`;
+    return `<div class="tool-grid">${list.map(t => `<a class="tool-card" ${toolLinkAttributes(t.id, t.title)}><div class="tool-top"><span class="tool-icon" aria-hidden="true">${t.icon}</span><span class="tool-arrow" aria-hidden="true">↗</span></div><h3>${esc(t.title)} ${t.premium ? '<i class="premium-mini">PRO</i>' : ""}</h3><p>${esc(t.desc)}</p></a>`).join("")}</div>`;
   }
   function quickToolCard(tool, tone) {
-    return `<article class="quick-tool-card ${tone}" role="button" tabindex="0" data-open-tool="${tool.id}" aria-label="Open ${esc(tool.title)}"><div class="quick-tool-top"><span class="quick-tool-icon">${tool.icon}</span><span class="quick-tool-arrow">↗</span></div><h3>${esc(tool.title)}</h3><p>${esc(tool.desc)}</p><span class="quick-tool-open">Open tool</span></article>`;
+    return `<a class="quick-tool-card ${tone}" ${toolLinkAttributes(tool.id, tool.title)}><div class="quick-tool-top"><span class="quick-tool-icon" aria-hidden="true">${tool.icon}</span><span class="quick-tool-arrow" aria-hidden="true">↗</span></div><h3>${esc(tool.title)}</h3><p>${esc(tool.desc)}</p><span class="quick-tool-open">Open tool</span></a>`;
   }
+  function renderRecentCalculation() {
+    const result = recentCalculation?.result || lastResult;
+    const tool = tools.find(candidate => candidate.id === result?.toolId);
+    if (!tool) return '<div class="dashboard-empty"><span class="dashboard-empty-icon">◷</span><strong>No calculations yet</strong><p>Your latest estimate will appear here after you calculate in a tool.</p></div>';
+    return `<a class="dashboard-recent-row" ${toolLinkAttributes(tool.id, tool.title, result.date)}><span class="dashboard-mini-icon">${tool.icon}</span><span class="dashboard-recent-copy"><strong>${esc(tool.title)}</strong><small>${esc(result.label)} · ${new Date(result.date).toLocaleString("en-IN")}</small></span><strong class="dashboard-recent-value">${esc(result.value)}</strong><span class="dashboard-open-link">Open</span></a>`;
+  }
+  function publishCalculation(result, worksheet) {
+    if (!user) return;
+    recentCalculation = { result, worksheet };
+    calculationChannel?.postMessage({ userId: user.id, calculation: recentCalculation });
+  }
+  calculationChannel?.addEventListener("message", ({ data }) => {
+    if (!user || data?.userId !== user.id) return;
+    if (data.requestedDate) {
+      const calculation = recentCalculation || { result: lastResult, worksheet: boqState };
+      if (data.requestedDate === calculation.result?.date) {
+        calculationChannel.postMessage({ userId: user.id, calculation });
+      }
+      return;
+    }
+    const calculation = data.calculation;
+    if (!calculation?.result) return;
+    const { result, worksheet } = calculation;
+    if (!recentCalculation || result.date >= recentCalculation.result.date) {
+      recentCalculation = calculation;
+      const dashboardList = $(".dashboard-list", root);
+      if (dashboardList) dashboardList.innerHTML = renderRecentCalculation();
+    }
+    if (activeView !== "tool" || activeTool !== result.toolId || linkedResultDate !== result.date) return;
+    linkedResultDate = null;
+    lastResult = result;
+    if (activeTool === "boq" && worksheet) {
+      boqState = worksheet;
+      render();
+    } else {
+      const output = $("#resultRoot");
+      if (output) output.innerHTML = resultMarkup(result);
+    }
+  });
   function renderHome() {
     const count = localUsageCount();
     const featuredTools = [
@@ -233,14 +301,13 @@
       [tools.find(tool => tool.id === "brick"), "tone-orange"],
       [tools.find(tool => tool.id === "paint"), "tone-purple"]
     ];
-    const recent = lastResult ? `<button class="dashboard-recent-row" data-open-tool="${esc(lastResult.toolId)}"><span class="dashboard-mini-icon">${esc(tools.find(tool => tool.id === lastResult.toolId)?.icon || "▦")}</span><span class="dashboard-recent-copy"><strong>${esc(tools.find(tool => tool.id === lastResult.toolId)?.title || "Latest calculation")}</strong><small>${esc(lastResult.label)} · ${new Date(lastResult.date).toLocaleString("en-IN")}</small></span><strong class="dashboard-recent-value">${esc(lastResult.value)}</strong><span class="dashboard-open-link">Open</span></button>` : '<div class="dashboard-empty"><span class="dashboard-empty-icon">◷</span><strong>No calculations yet</strong><p>Your latest estimate will appear here after you calculate in a tool.</p></div>';
     return `${pageHeading("BUILDWISE / WORKSPACE", "Site Tools Dashboard", "Smart tools to make on-site calculations and estimates faster.", '<button class="button button-outline button-small" data-action="open-calculators">⚙ Manage tools</button>')}
       <section class="dashboard-panel quick-tools-panel"><div class="dashboard-panel-head"><div><h2>Quick Tools</h2><p>Start a common quantity take-off or calculation</p></div><button class="text-button" data-action="open-calculators">View all tools <span>→</span></button></div><div class="quick-tools-grid">${featuredTools.map(([tool, tone]) => quickToolCard(tool, tone)).join("")}</div></section>
       <div class="dashboard-main-grid">
-        <section class="dashboard-panel"><div class="dashboard-panel-head"><div><h2>Latest Calculation</h2><p>Most recent result in this session</p></div><span class="dashboard-live-tag"><i></i> Live</span></div><div class="dashboard-list">${recent}</div></section>
-        <section class="dashboard-panel"><div class="dashboard-panel-head"><div><h2>Drawings &amp; AI</h2><p>Review drawings and get engineering help</p></div><span class="dashboard-panel-icon">✦</span></div><div class="dashboard-shortcut-list"><button class="dashboard-shortcut" data-view="analyzer"><span class="dashboard-shortcut-icon shortcut-red">▧</span><span><strong>AI Drawing Analyzer</strong><small>Extract visible drawing details for review</small></span><b>→</b></button><button class="dashboard-shortcut" data-view="assistant"><span class="dashboard-shortcut-icon shortcut-violet">✦</span><span><strong>AI Civil Assistant</strong><small>Ask a civil engineering question</small></span><b>→</b></button><button class="dashboard-shortcut" data-open-tool="drawing"><span class="dashboard-shortcut-icon shortcut-blue">⌕</span><span><strong>PDF Drawing Measure</strong><small>Calibrate and measure a local PDF</small></span><b>→</b></button></div></section>
+        <section class="dashboard-panel"><div class="dashboard-panel-head"><div><h2>Latest Calculation</h2><p>Most recent result in this session</p></div><span class="dashboard-live-tag"><i></i> Live</span></div><div class="dashboard-list">${renderRecentCalculation()}</div></section>
+        <section class="dashboard-panel"><div class="dashboard-panel-head"><div><h2>Drawings &amp; AI</h2><p>Review drawings and get engineering help</p></div><span class="dashboard-panel-icon">✦</span></div><div class="dashboard-shortcut-list"><a class="dashboard-shortcut" data-view="analyzer" ${toolLinkAttributes("analyzer", "AI Drawing Analyzer")}><span class="dashboard-shortcut-icon shortcut-red">▧</span><span><strong>AI Drawing Analyzer</strong><small>Extract visible drawing details for review</small></span><b>↗</b></a><a class="dashboard-shortcut" data-view="assistant" ${toolLinkAttributes("assistant", "AI Civil Assistant")}><span class="dashboard-shortcut-icon shortcut-violet">✦</span><span><strong>AI Civil Assistant</strong><small>Ask a civil engineering question</small></span><b>↗</b></a><a class="dashboard-shortcut" ${toolLinkAttributes("drawing", "PDF Drawing Measure")}><span class="dashboard-shortcut-icon shortcut-blue">⌕</span><span><strong>PDF Drawing Measure</strong><small>Calibrate and measure a local PDF</small></span><b>↗</b></a></div></section>
       </div>
-      <div class="dashboard-bottom-grid"><section class="dashboard-panel workflow-panel"><div class="dashboard-panel-head"><div><h2>Project Workflows</h2><p>Continue with a take-off, schedule or estimate</p></div><button class="text-button" data-action="open-calculators">View all <span>→</span></button></div><div class="workflow-grid"><button class="workflow-card workflow-blue" data-view="bbs"><span>⌗</span><strong>Bar Bending Schedule</strong><small>Prepare a rebar take-off</small></button><button class="workflow-card workflow-green" data-open-tool="boq"><span>▤</span><strong>Bill of Quantities</strong><small>Build a priced BOQ</small></button><button class="workflow-card workflow-orange" data-open-tool="cost"><span>₹</span><strong>Cost Estimator</strong><small>Estimate from quoted rates</small></button></div></section>
+      <div class="dashboard-bottom-grid"><section class="dashboard-panel workflow-panel"><div class="dashboard-panel-head"><div><h2>Project Workflows</h2><p>Continue with a take-off, schedule or estimate</p></div><button class="text-button" data-action="open-calculators">View all <span>→</span></button></div><div class="workflow-grid"><a class="workflow-card workflow-blue" data-view="bbs" ${toolLinkAttributes("bbs", "Bar Bending Schedule")}><span>⌗</span><strong>Bar Bending Schedule</strong><small>Prepare a rebar take-off</small></a><a class="workflow-card workflow-green" ${toolLinkAttributes("boq", "Bill of Quantities")}><span>▤</span><strong>Bill of Quantities</strong><small>Build a priced BOQ</small></a><a class="workflow-card workflow-orange" ${toolLinkAttributes("cost", "Cost Estimator")}><span>₹</span><strong>Cost Estimator</strong><small>Estimate from quoted rates</small></a></div></section>
         <section class="dashboard-panel workspace-panel"><div class="dashboard-panel-head"><div><h2>Workspace Snapshot</h2><p>Your current Buildwise workspace</p></div></div><div class="workspace-stats"><div><span>PLAN</span><strong>${premium ? "PRO" : "FREE"}</strong><small>${premium ? "Premium access" : "Free tools available"}</small></div><div><span>CALCULATIONS TODAY</span><strong>${count}</strong><small>Recorded in this browser</small></div><div><span>PROJECT HISTORY</span><strong>${user ? "SYNCED" : "LOCAL"}</strong><small>${user ? "Account workspace" : "Sign in to sync history"}</small></div></div></section></div>
       ${!premium ? '<div class="ad-placeholder" aria-label="Advertisement placeholder">ADVERTISEMENT · YOUR AD COULD APPEAR HERE</div>' : ""}
       <div class="dashboard-disclaimer">Planning estimates only. Verify dimensions, material specifications, local rules and supplier rates with a qualified professional before construction.</div>`;
@@ -523,13 +590,16 @@
   }
   async function calculate(form) {
     const resultRoot=$("#resultRoot");
+    const accountId = user?.id;
     if(resultRoot) resultRoot.innerHTML='<div class="result-empty">Calculating…</div>';
     try {
       const inputs = validated(form);
       const result = compute(activeTool, inputs);
       await checkUsage(activeTool);
+      if (user?.id !== accountId || !resultRoot?.isConnected) return;
       result.inputs = inputs;
       lastResult = result;
+      publishCalculation(result);
       $("#resultRoot").innerHTML = resultMarkup(result);
       toast("Estimate calculated. Review the assumptions before use.");
     } catch (e) {
@@ -633,9 +703,13 @@
     return `•••• ${digits.slice(-4)}`;
   }
   function clearAuthFlowQuery() {
-    if (new URLSearchParams(window.location.search).has("flow")) {
-      window.history.replaceState(null, document.title, window.location.pathname);
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("flow")) return;
+    const route = new URLSearchParams();
+    for (const key of ["tool", "result"]) {
+      if (params.has(key)) route.set(key, params.get(key));
     }
+    window.history.replaceState(null, document.title, route.size ? `?${route}` : window.location.pathname);
   }
   async function logActivity(eventType, context = {}) {
     if (!supabase || !user) return;
@@ -1307,10 +1381,8 @@
     else if (control.dataset.action) void logActivity("ui_action", { action: control.dataset.action });
   });
   document.addEventListener("click", async event => {
-    const nav = event.target.closest("[data-view]");
+    const nav = event.target.closest("button[data-view]");
     if (nav) { setView(nav.dataset.view); return; }
-    const card = event.target.closest("[data-open-tool]");
-    if (card) { const id = card.dataset.openTool; setView(id === "bbs" ? "bbs" : id === "drawing" ? "drawing" : "tool", id); return; }
     const actionControl = event.target.closest("[data-action]");
     const action = actionControl?.dataset.action;
     if (!action) return;
@@ -1377,20 +1449,28 @@
     }
     else if (action === "calculate-boq") {
       try {
+        const accountId = user?.id;
         const result = updateBoqTotals();
         if (!result) throw new Error($("#boqValidation").textContent);
+        const calculation = lastResult;
+        const worksheet = boqState;
         await checkUsage("cost");
+        if (user?.id !== accountId) return;
+        publishCalculation(calculation, worksheet);
         toast(`BOQ totals updated: ${money(result.grandTotal)}. Verify rates and quantities before use.`);
       } catch(e) { toast(e.message); }
     }
     else if (action === "calculate-cost") {
       try {
+        const accountId = user?.id;
         const rows = Array.from($("#costTable tbody").rows).map(r => ({ name: $(".cost-name",r).value.trim(), qty: Number($(".cost-qty",r).value), unit: $(".cost-unit",r).value, rate: Number($(".cost-rate",r).value) }));
         if (!rows.length || rows.some(r => !r.name || !r.unit || !Number.isFinite(r.qty) || r.qty < 0 || !Number.isFinite(r.rate) || r.rate <= 0)) throw new Error("Enter a description, non-negative quantity and positive user-quoted rate for each item.");
         const contingency = Number($("#contingency").value), tax = Number($("#tax").value);
         const totals = window.BuildwiseDomain.computeCost(rows,contingency,tax), subtotal = totals.subtotal;
         await checkUsage("cost");
+        if (user?.id !== accountId || !actionControl.isConnected) return;
         lastResult = { toolId:"cost", date:new Date().toISOString(), inputs:{rows,contingency,tax}, label:"Estimated total", value:money(totals.total), details:{ "Work subtotal":money(subtotal), "Contingency":`${fmt(contingency)}% (${money(totals.contingencyAmount)})`, "Tax":`${fmt(tax)}% (applied after contingency; ${money(totals.taxAmount)})`, "Items":fmt(rows.length,0) }, formula:"Sum of user-entered quantity × rate; add contingency, then tax.", assumptions:"Rates and quantities are supplied by you; taxes are illustrative. No market rates or supplier quotations are provided." };
+        publishCalculation(lastResult);
         $("#resultRoot").innerHTML=resultMarkup(lastResult); toast("Estimate calculated using your entered rates.");
       } catch(e) { $("#resultRoot").innerHTML=`<div class="notice" role="alert">${esc(e.message)}</div>`; toast(e.message); }
     }
@@ -1536,16 +1616,6 @@
     }
   });
   document.addEventListener("click", event => { if (event.target.closest("#drawingStage")) stageClick(event); });
-  document.addEventListener("keydown", event => {
-    const card = event.target.closest("[data-open-tool], [data-view]");
-    if (card && (event.key === "Enter" || event.key === " ")) {
-      event.preventDefault();
-      if (card.dataset.openTool) {
-        const id = card.dataset.openTool;
-        setView(id === "bbs" ? "bbs" : id === "drawing" ? "drawing" : "tool", id);
-      } else setView(card.dataset.view);
-    }
-  });
   sidebarToggle.addEventListener("click", () => {
     if (window.matchMedia("(max-width: 760px)").matches) {
       sidebar.classList.toggle("open");
@@ -1590,6 +1660,8 @@
     recoveryStage = "";
   });
   initializeBackend();
-  render();
+  if (toolViews.has(launchTool)) setView(launchTool);
+  else if (tools.some(tool => tool.id === launchTool)) setView("tool", launchTool);
+  else render();
   window.Buildwise = { compute, setView, get premium() { return premium; } };
 })();
