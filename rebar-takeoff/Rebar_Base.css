@@ -208,13 +208,13 @@ tbody tr:last-child td { border-bottom: 0; }
   color-scheme: dark;
   --ink: #dce6f2;
   --muted: #9aabc0;
-  --line: #2a3e55;
-  --paper: #142338;
-  --canvas: #0b1524;
+  --line: #343434;
+  --paper: #141414;
+  --canvas: #000;
   --navy: #a8cfff;
   --blue: #70a9df;
   --soft-blue: #1b3049;
-  --input: #0d1929;
+  --input: #0d0d0d;
   --green: #83c9a5;
   --red: #e48d83;
   --shadow: 0 12px 32px rgb(0 0 0 / 28%);
@@ -227,14 +227,14 @@ tbody tr:last-child td { border-bottom: 0; }
 :root[data-theme="dark"] #login-screen,
 :root[data-theme="dark"] #takeoff-app {
   border-color: var(--line);
-  background: #142338;
+  background: var(--paper);
   color: var(--muted);
 }
 :root[data-theme="dark"] h1 { color: #dceaff; }
-:root[data-theme="dark"] th { background: #1b2b40; color: #bac9da; }
-:root[data-theme="dark"] td { border-color: #26394f; color: #c4d2e2; }
-:root[data-theme="dark"] tbody tr:hover { background: #1a2c42; }
+:root[data-theme="dark"] th { background: #1d1d1d; color: #bac9da; }
+:root[data-theme="dark"] td { border-color: var(--line); color: #c4d2e2; }
+:root[data-theme="dark"] tbody tr:hover { background: #242424; }
 :root[data-theme="dark"] button:not(.primary):not(.danger),
 :root[data-theme="dark"] input,
-:root[data-theme="dark"] select { border-color: var(--line); background: #17283d; color: var(--ink); }
-:root[data-theme="dark"] button:not(.primary):not(.danger):hover { background: #203650; }
+:root[data-theme="dark"] select { border-color: var(--line); background: #1d1d1d; color: var(--ink); }
+:root[data-theme="dark"] button:not(.primary):not(.danger):hover { background: #272727; }

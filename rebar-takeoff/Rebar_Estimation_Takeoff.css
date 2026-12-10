@@ -2,7 +2,7 @@
    Rebar Estimation Takeoff - Bundled Master Stylesheet
    ========================================================================== */
 
-@import "Rebar_Base.css";
+@import "Rebar_Base.css?v=2";
 @import "Rebar_Takeoff_Table.css";
 @import "Rebar_Auth_Setup.css";
 @import "Rebar_Dialogs.css";

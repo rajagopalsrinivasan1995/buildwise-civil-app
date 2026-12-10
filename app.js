@@ -189,14 +189,14 @@
     sidebarToggle.title = label;
   }
   function applyTheme(theme, persist = false) {
-    const selected = theme === "light" ? "light" : "dark";
+    const selected = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = selected;
     const label = selected === "dark" ? "Enable light mode" : "Enable dark mode";
     themeGlyph.textContent = selected === "dark" ? "☀" : "☾";
     themeToggle.setAttribute("aria-label", label);
     themeToggle.title = label;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selected === "dark" ? "#0b1728" : "#123c70";
+    if (themeColor) themeColor.content = selected === "dark" ? "#000000" : "#123c70";
     if (persist) {
       try {
         localStorage.setItem("bw_theme", selected);
@@ -613,7 +613,7 @@
       return `${pageHeading("TOOLS / BBS", "Bar bending schedule", "Choose the measurement standard for this takeoff. You will be asked each time you open BBS.")}<section class="panel bbs-standard-picker"><h2>Select a standard</h2><p class="muted">The takeoff worksheet and its editing, project, export and report controls are available in either mode.</p><div class="bbs-standard-options"><button class="button button-primary" data-action="select-bbs-standard" data-standard="india">Indian standard <span>Metric · mm / kg</span></button><button class="button button-outline" data-action="select-bbs-standard" data-standard="us">US standard <span>Imperial · ft / lb · ACI hooks</span></button></div><p class="notice">Indian mode uses nominal metric bar diameters and theoretical weight d²/162 kg/m. Hook and bend lengths must be entered manually; no Indian code edition or hook-rule table is applied. Engineer verification is required.</p></section>`;
     }
     const standardName = bbsStandard === "india" ? "Indian metric" : "US imperial";
-    return `<div class="bbs-workspace-heading"><button type="button" class="button button-outline button-small" data-action="choose-bbs-standard"><span aria-hidden="true">←</span> Back to standards</button><h1>${standardName} takeoff</h1></div><iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "dark"}&amp;v=2"></iframe>`;
+    return `<div class="bbs-workspace-heading"><button type="button" class="button button-outline button-small" data-action="choose-bbs-standard"><span aria-hidden="true">←</span> Back to standards</button><h1>${standardName} takeoff</h1></div><iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "light"}&amp;v=3"></iframe>`;
   }
   function renderLegacyBbs() {
     const rows = bbsDraft?.bbs_items?.length
@@ -1638,7 +1638,7 @@
   try {
     applyTheme(localStorage.getItem("bw_theme"));
   } catch (error) {
-    applyTheme("dark");
+    applyTheme("light");
     toast(`Could not load the saved theme preference: ${error.message}`);
   }
   updateSidebarToggle();
