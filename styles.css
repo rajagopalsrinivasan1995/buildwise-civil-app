@@ -16,8 +16,10 @@
 :focus-visible{outline:3px solid #e7a62f!important;outline-offset:2px}
 .mobile-menu{display:grid;position:relative;z-index:6}
 .app-shell.sidebar-hidden .sidebar{display:none}
-.app-shell.sidebar-hidden .main-column{margin-left:0;width:100%}
+.app-shell.sidebar-hidden .main-column,.app-shell.tool-view .main-column{margin-left:0;width:100%}
 @media(max-width:760px){.topbar{z-index:6}.sidebar{top:58px}.app-shell.sidebar-hidden .sidebar{display:flex}}
+.app-shell.tool-view .sidebar,.app-shell.tool-view .mobile-menu{display:none}
+.app-shell.tool-view #main{max-width:none}
 .boq-workspace{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 2px 6px #19345205}
 .boq-project-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 15px;border-bottom:1px solid var(--line)}
 .boq-project-fields,.boq-toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -115,7 +117,7 @@
 .tone-blue .quick-tool-icon,.shortcut-blue{background:#eaf3ff;color:#3478bb}
 .tone-slate .quick-tool-icon{background:#edf1f6;color:#536b88}
 .tone-orange .quick-tool-icon{background:#fff2e6;color:#d17a31}
-.tone-purple .quick-tool-icon,.shortcut-violet{background:#f2edff;color:#8062c7}
+.tone-purple .quick-tool-icon{background:#f2edff;color:#8062c7}
 .dashboard-main-grid,.dashboard-bottom-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;margin-bottom:15px}
 .dashboard-main-grid>.dashboard-panel{min-height:235px}
 .dashboard-bottom-grid{grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr)}

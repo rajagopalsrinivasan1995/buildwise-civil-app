@@ -12,6 +12,7 @@
   const authPassword = $("#authPassword");
   const authPasswordToggle = $("#authPasswordToggle");
   const cfg = window.BUILDWISE_CONFIG || {};
+  const mobile = window.BuildwiseMobile;
   const tools = [
     { id: "steel", title: "Rebar weight", icon: "⌁", desc: "Estimate theoretical steel weight by diameter, length and bar count." },
     { id: "concrete", title: "Concrete quantity", icon: "▰", desc: "Find geometric volume and an optional order quantity with waste." },
@@ -23,7 +24,7 @@
     { id: "bbs", title: "Bar bending schedule", icon: "⌗", desc: "Prepare editable bar marks, cutting lengths and theoretical weights." },
     { id: "drawing", title: "PDF drawing measure", icon: "▧", desc: "View a local PDF and measure calibrated lengths or areas." }
   ];
-  const toolViews = new Set(["assistant", "analyzer", "bbs", "drawing"]);
+  const toolViews = new Set(["analyzer", "bbs", "drawing"]);
   const launchParams = new URLSearchParams(window.location.search);
   const launchTool = launchParams.get("tool");
   const siteTitle = document.title;
@@ -35,17 +36,17 @@
   let linkedResultDate = launchParams.get("result");
   let requestedResult = false;
   const calculationChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("buildwise-calculations") : null;
-  let quotaStatus = null;
   const measurement = { pdf: null, page: 1, zoom: 1, pageScales: {}, knownScale: null, mode: "", points: [], result: "" };
   const fmt = (n, digits = 2) => Number(n).toLocaleString("en-IN", { maximumFractionDigits: digits });
   const money = n => "₹" + fmt(n, 2);
   function localUsageCount() {
     const today = new Date().toISOString().slice(0,10);
-    if (localStorage.getItem("bw_calc_date") !== today) {
-      localStorage.setItem("bw_calc_date",today);
-      localStorage.setItem("bw_calc_count","0");
+    try {
+      if (localStorage.getItem("bw_calc_date") !== today) return 0;
+      return Number(localStorage.getItem("bw_calc_count")) || 0;
+    } catch {
+      return 0;
     }
-    return Number(localStorage.getItem("bw_calc_count") || 0);
   }
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = msg => {
@@ -61,7 +62,6 @@
       el.hidden = true;
     }, 2800);
   };
-  const gateMarkup = (what = "this feature") => `<div class="gate-card"><div class="gate-symbol">✦</div><h3>Premium entitlement required</h3><p>${esc(what)} is available to signed-in accounts with a verified Premium entitlement. New subscriptions are not available in this release.</p><button class="button button-primary" data-action="upgrade">View plan proposals <span>→</span></button><div class="notice">Access is checked against your Supabase account. Client-side settings cannot grant access.</div></div>`;
 
   function setLoginFeedback(message, state = "") {
     const feedback = $("#authFeedback");
@@ -171,7 +171,7 @@
     const planChanged = premium !== entitled;
     premium = entitled;
     updateAccount();
-    if (planChanged && ["home", "calculators", "tool", "history"].includes(activeView)) render();
+    if (planChanged && activeView === "home") render();
   }
   function updateAccount() {
     const profileUsername = accountProfile?.userId === user?.id ? accountProfile?.username : null;
@@ -180,7 +180,8 @@
   }
   function updateSidebarToggle() {
     const mobile = window.matchMedia("(max-width: 760px)").matches;
-    const expanded = mobile ? sidebar.classList.contains("open") : !shell.classList.contains("sidebar-hidden");
+    const expanded = !shell.classList.contains("tool-view") &&
+      (mobile ? sidebar.classList.contains("open") : !shell.classList.contains("sidebar-hidden"));
     const label = mobile
       ? expanded ? "Close navigation" : "Open navigation"
       : expanded ? "Hide sidebar" : "Show sidebar";
@@ -229,10 +230,11 @@
   function setView(view, tool) {
     if (activeView === "bbs" && !confirmBbsLeave()) return;
     activeView = view;
+    shell.classList.toggle("tool-view", view === "tool" || toolViews.has(view));
     if (tool) activeTool = tool;
     if (view === "bbs") { bbsStandard = null; bbsDraft = null; }
     document.querySelectorAll(".nav-link").forEach(n => n.classList.toggle("active", n.dataset.view === view || (view === "tool" && n.dataset.view === "calculators")));
-    const title = view === "tool" ? tools.find(t => t.id === activeTool)?.title : ({ home: "Dashboard", calculators: "Calculators", assistant: "AI Civil Assistant", analyzer: "AI Drawing Analyzer", bbs: "Bar bending schedule", drawing: "Drawing viewer", history: "Project history", upgrade: "Plans" }[view] || "Dashboard");
+    const title = view === "tool" ? tools.find(t => t.id === activeTool)?.title : ({ home: "Dashboard", calculators: "Calculators", analyzer: "AI Drawing Analyzer", bbs: "Bar bending schedule", drawing: "Drawing viewer", history: "Project history", upgrade: "Plans" }[view] || "Dashboard");
     $("#breadcrumbCurrent").textContent = title;
     document.title = view === "home" ? siteTitle : `${title} | Buildwise`;
     sidebar.classList.remove("open");
@@ -245,10 +247,11 @@
   function toolLinkAttributes(id, title, resultDate) {
     const params = new URLSearchParams({ tool: id });
     if (resultDate) params.set("result", resultDate);
-    return `href="?${esc(params.toString())}" target="_blank" rel="noopener" aria-label="Open ${esc(title)} in a new tab"`;
+    const link = `href="?${esc(params.toString())}"`;
+    return mobile ? link : `${link} target="_blank" rel="noopener" aria-label="Open ${esc(title)} in a new tab"`;
   }
   function toolCards(list = tools) {
-    return `<div class="tool-grid">${list.map(t => `<a class="tool-card" ${toolLinkAttributes(t.id, t.title)}><div class="tool-top"><span class="tool-icon" aria-hidden="true">${t.icon}</span><span class="tool-arrow" aria-hidden="true">↗</span></div><h3>${esc(t.title)} ${t.premium ? '<i class="premium-mini">PRO</i>' : ""}</h3><p>${esc(t.desc)}</p></a>`).join("")}</div>`;
+    return `<div class="tool-grid">${list.map(t => `<a class="tool-card" ${toolLinkAttributes(t.id, t.title)}><div class="tool-top"><span class="tool-icon" aria-hidden="true">${t.icon}</span><span class="tool-arrow" aria-hidden="true">↗</span></div><h3>${esc(t.title)}</h3><p>${esc(t.desc)}</p></a>`).join("")}</div>`;
   }
   function quickToolCard(tool, tone) {
     return `<a class="quick-tool-card ${tone}" ${toolLinkAttributes(tool.id, tool.title)}><div class="quick-tool-top"><span class="quick-tool-icon" aria-hidden="true">${tool.icon}</span><span class="quick-tool-arrow" aria-hidden="true">↗</span></div><h3>${esc(tool.title)}</h3><p>${esc(tool.desc)}</p><span class="quick-tool-open">Open tool</span></a>`;
@@ -263,6 +266,12 @@
     if (!user) return;
     recentCalculation = { result, worksheet };
     calculationChannel?.postMessage({ userId: user.id, calculation: recentCalculation });
+    try {
+      localStorage.setItem("bw_calc_count", String(localUsageCount() + 1));
+      localStorage.setItem("bw_calc_date", new Date().toISOString().slice(0, 10));
+    } catch {
+      // The dashboard count is optional when browser storage is unavailable.
+    }
   }
   calculationChannel?.addEventListener("message", ({ data }) => {
     if (!user || data?.userId !== user.id) return;
@@ -275,7 +284,7 @@
     }
     const calculation = data.calculation;
     if (!calculation?.result) return;
-    const { result, worksheet } = calculation;
+    const { result } = calculation;
     if (!recentCalculation || result.date >= recentCalculation.result.date) {
       recentCalculation = calculation;
       const dashboardList = $(".dashboard-list", root);
@@ -283,6 +292,9 @@
     }
     if (activeView !== "tool" || activeTool !== result.toolId || linkedResultDate !== result.date) return;
     linkedResultDate = null;
+    restoreCalculation(calculation);
+  });
+  function restoreCalculation({ result, worksheet }) {
     lastResult = result;
     if (activeTool === "boq" && worksheet) {
       boqState = worksheet;
@@ -291,7 +303,7 @@
       const output = $("#resultRoot");
       if (output) output.innerHTML = resultMarkup(result);
     }
-  });
+  }
   function renderHome() {
     const count = localUsageCount();
     const featuredTools = [
@@ -305,15 +317,14 @@
       <section class="dashboard-panel quick-tools-panel"><div class="dashboard-panel-head"><div><h2>Quick Tools</h2><p>Start a common quantity take-off or calculation</p></div><button class="text-button" data-action="open-calculators">View all tools <span>→</span></button></div><div class="quick-tools-grid">${featuredTools.map(([tool, tone]) => quickToolCard(tool, tone)).join("")}</div></section>
       <div class="dashboard-main-grid">
         <section class="dashboard-panel"><div class="dashboard-panel-head"><div><h2>Latest Calculation</h2><p>Most recent result in this session</p></div><span class="dashboard-live-tag"><i></i> Live</span></div><div class="dashboard-list">${renderRecentCalculation()}</div></section>
-        <section class="dashboard-panel"><div class="dashboard-panel-head"><div><h2>Drawings &amp; AI</h2><p>Review drawings and get engineering help</p></div><span class="dashboard-panel-icon">✦</span></div><div class="dashboard-shortcut-list"><a class="dashboard-shortcut" data-view="analyzer" ${toolLinkAttributes("analyzer", "AI Drawing Analyzer")}><span class="dashboard-shortcut-icon shortcut-red">▧</span><span><strong>AI Drawing Analyzer</strong><small>Extract visible drawing details for review</small></span><b>↗</b></a><a class="dashboard-shortcut" data-view="assistant" ${toolLinkAttributes("assistant", "AI Civil Assistant")}><span class="dashboard-shortcut-icon shortcut-violet">✦</span><span><strong>AI Civil Assistant</strong><small>Ask a civil engineering question</small></span><b>↗</b></a><a class="dashboard-shortcut" ${toolLinkAttributes("drawing", "PDF Drawing Measure")}><span class="dashboard-shortcut-icon shortcut-blue">⌕</span><span><strong>PDF Drawing Measure</strong><small>Calibrate and measure a local PDF</small></span><b>↗</b></a></div></section>
+        <section class="dashboard-panel"><div class="dashboard-panel-head"><div><h2>Drawings &amp; AI</h2><p>Extract details and measure PDF drawings</p></div><span class="dashboard-panel-icon">✦</span></div><div class="dashboard-shortcut-list"><a class="dashboard-shortcut" data-view="analyzer" ${toolLinkAttributes("analyzer", "AI Drawing Analyzer")}><span class="dashboard-shortcut-icon shortcut-red">▧</span><span><strong>AI Drawing Analyzer</strong><small>Extract visible drawing details for review</small></span><b>↗</b></a><a class="dashboard-shortcut" ${toolLinkAttributes("drawing", "PDF Drawing Measure")}><span class="dashboard-shortcut-icon shortcut-blue">⌕</span><span><strong>PDF Drawing Measure</strong><small>Calibrate and measure a local PDF</small></span><b>↗</b></a></div></section>
       </div>
       <div class="dashboard-bottom-grid"><section class="dashboard-panel workflow-panel"><div class="dashboard-panel-head"><div><h2>Project Workflows</h2><p>Continue with a take-off, schedule or estimate</p></div><button class="text-button" data-action="open-calculators">View all <span>→</span></button></div><div class="workflow-grid"><a class="workflow-card workflow-blue" data-view="bbs" ${toolLinkAttributes("bbs", "Bar Bending Schedule")}><span>⌗</span><strong>Bar Bending Schedule</strong><small>Prepare a rebar take-off</small></a><a class="workflow-card workflow-green" ${toolLinkAttributes("boq", "Bill of Quantities")}><span>▤</span><strong>Bill of Quantities</strong><small>Build a priced BOQ</small></a><a class="workflow-card workflow-orange" ${toolLinkAttributes("cost", "Cost Estimator")}><span>₹</span><strong>Cost Estimator</strong><small>Estimate from quoted rates</small></a></div></section>
-        <section class="dashboard-panel workspace-panel"><div class="dashboard-panel-head"><div><h2>Workspace Snapshot</h2><p>Your current Buildwise workspace</p></div></div><div class="workspace-stats"><div><span>PLAN</span><strong>${premium ? "PRO" : "FREE"}</strong><small>${premium ? "Premium access" : "Free tools available"}</small></div><div><span>CALCULATIONS TODAY</span><strong>${count}</strong><small>Recorded in this browser</small></div><div><span>PROJECT HISTORY</span><strong>${user ? "SYNCED" : "LOCAL"}</strong><small>${user ? "Account workspace" : "Sign in to sync history"}</small></div></div></section></div>
-      ${!premium ? '<div class="ad-placeholder" aria-label="Advertisement placeholder">ADVERTISEMENT · YOUR AD COULD APPEAR HERE</div>' : ""}
+        <section class="dashboard-panel workspace-panel"><div class="dashboard-panel-head"><div><h2>Workspace Snapshot</h2><p>Your current Buildwise workspace</p></div></div><div class="workspace-stats"><div><span>PLAN</span><strong>${premium ? "PRO" : "FREE"}</strong><small>All tools available</small></div><div><span>CALCULATIONS TODAY</span><strong>${count}</strong><small>Recorded in this browser</small></div><div><span>PROJECT HISTORY</span><strong>${user ? "SYNCED" : "LOCAL"}</strong><small>${user ? "Account workspace" : "Sign in to sync history"}</small></div></div></section></div>
       <div class="dashboard-disclaimer">Planning estimates only. Verify dimensions, material specifications, local rules and supplier rates with a qualified professional before construction.</div>`;
   }
   function renderCatalog() {
-    return `${pageHeading("TOOLS / OVERVIEW", "Calculators", "Practical tools for quantities, costs and drawing take-offs.")}${toolCards()}${!premium ? '<div class="ad-placeholder">ADVERTISEMENT · NON-INTRUSIVE FREE-TIER PLACEMENT</div>' : ""}`;
+    return `${pageHeading("TOOLS / OVERVIEW", "Calculators", "Practical tools for quantities, costs and drawing take-offs.")}${toolCards()}`;
   }
   const fields = {
     steel: [["diameter", "Bar diameter", "mm", 12], ["length", "Length per bar", "m", 12], ["quantity", "Number of bars", "bars", 10]],
@@ -532,16 +543,13 @@
   function renderCalculator(id) {
     const tool = tools.find(t => t.id === id);
     if (!tool) return renderCatalog();
-    if (tool.premium && !premium) return `${pageHeading("PREMIUM TOOL", tool.title, tool.desc)}<div class="panel">${gateMarkup("Bar bending schedules")}</div>`;
     if (id === "boq") return boqMarkup();
     const result = id === "cost" ? costMarkup() : `<form class="panel" id="calcForm"><div class="panel-title"><span class="tool-icon">${tool.icon}</span><div><h2>Calculation inputs</h2><p>Use measured project dimensions. All values must be finite and non-negative.</p></div></div><div class="field-grid">${(fields[id] || []).map(fieldMarkup).join("")}</div><div class="form-actions"><button class="button button-outline" type="reset">Reset</button><button class="button button-primary" type="submit">Calculate <span>→</span></button></div></form>`;
-    const limit=Number(cfg.freeCalculationsPerDay||10);
-    const quota=`<div class="notice" id="quotaStatus">${premium?"Premium includes unlimited calculations.":`Free tier: up to ${quotaStatus?.limit||limit} basic calculations per UTC day.${quotaStatus?` Used today: ${quotaStatus.used}/${quotaStatus.limit}.`:supabase?" Usage is checked by Supabase when you calculate.":" Browser-only preview counter; configure Supabase for authoritative limits."}`}</div>`;
-    return `${pageHeading(`TOOLS / ${esc(tool.title.toUpperCase())}`, tool.title, tool.desc, '<button class="button button-outline button-small" data-action="open-calculators">← All tools</button>')}${quota}<div class="calculator-layout">${result}<section class="panel"><div class="panel-title"><span class="tool-icon">◉</span><div><h2>Estimate result</h2><p>Calculation preview and assumptions</p></div></div><div id="resultRoot" aria-live="polite" aria-atomic="true">${lastResult?.toolId === id ? resultMarkup(lastResult) : '<div class="result-empty">Enter your dimensions and calculate to see an estimate here.</div>'}</div></section></div>${!premium ? '<div class="ad-placeholder">ADVERTISEMENT · SHOWN OUTSIDE CALCULATION INPUTS AND RESULTS</div>' : ""}<div class="notice"><strong>Estimate only.</strong> Results use the assumptions shown and are not structural design, code-compliance advice or verified supplier quotations. Have project-specific values checked by a qualified professional.</div>`;
+    return `${pageHeading(`TOOLS / ${esc(tool.title.toUpperCase())}`, tool.title, tool.desc, '<button class="button button-outline button-small" data-action="open-calculators">← All tools</button>')}<div class="calculator-layout">${result}<section class="panel"><div class="panel-title"><span class="tool-icon">◉</span><div><h2>Estimate result</h2><p>Calculation preview and assumptions</p></div></div><div id="resultRoot" aria-live="polite" aria-atomic="true">${lastResult?.toolId === id ? resultMarkup(lastResult) : '<div class="result-empty">Enter your dimensions and calculate to see an estimate here.</div>'}</div></section></div><div class="notice"><strong>Estimate only.</strong> Results use the assumptions shown and are not structural design, code-compliance advice or verified supplier quotations. Have project-specific values checked by a qualified professional.</div>`;
   }
   function resultMarkup(r) {
     const rows = Object.entries(r.details || {}).map(([k, v]) => `<div class="result-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");
-    const saving = premium ? `<button class="button button-outline button-small" data-action="save-result">Save project</button>` : "";
+    const saving = user ? `<button class="button button-outline button-small" data-action="save-result">Save project</button>` : "";
     return `<div class="result-panel"><div class="result-hero"><span>${esc(r.label)}</span><strong>${esc(r.value)}</strong></div>${rows}<p class="formula-note"><strong>Method:</strong> ${esc(r.formula)}<br><strong>Assumptions:</strong> ${esc(r.assumptions)}<br>Calculated ${new Date(r.date).toLocaleString("en-IN")}</p><div class="result-actions"><button class="button button-outline button-small" data-action="print-result">Print</button><button class="button button-outline button-small" data-action="export-pdf">PDF report</button><button class="button button-outline button-small" data-action="export-excel">Excel</button>${saving}</div></div>`;
   }
   function validated(form) {
@@ -556,54 +564,19 @@
   function compute(id, x) {
     return window.BuildwiseDomain.compute(id, x);
   }
-  async function checkUsage(toolId) {
-    if (premium) return true;
-    if (supabase) {
-      const { data, error } = await supabase.functions.invoke("record-usage", { body: { calculator: toolId, anonymous_id: getAnonymousId() } });
-      if (!error && data?.allowed === false) {
-        quotaStatus={used:data.used,limit:data.limit,reset_at:data.reset_at};
-        const status=$("#quotaStatus"); if(status) status.textContent=`Free usage limit reached: ${data.used}/${data.limit} today. Resets ${data.reset_at || "at next UTC day"}; Premium removes this limit.`;
-        throw new Error(`Free calculation allowance reached. Try again after ${data.reset_at || "the quota window resets"}.`);
-      }
-      if (error) throw new Error("Could not verify free usage with the server. Please try again; quota checks are enforced by the service.");
-      if (data?.allowed === true) {
-        if(!data.premium) {
-          quotaStatus={used:data.used,limit:data.limit,reset_at:data.reset_at};
-          const status=$("#quotaStatus"); if(status) status.textContent=`Free calculations used today: ${data.used}/${data.limit}. Resets ${data.reset_at || "at next UTC day"}.`;
-        }
-        return true;
-      }
-      throw new Error("The usage service returned an invalid response. Please retry; the quota check failed closed.");
-    }
-    const count = localUsageCount();
-    const limit = Number(cfg.freeCalculationsPerDay || 10);
-    if (count >= limit) throw new Error(`You've used this browser's ${limit} free daily calculations. The allowance resets at the next UTC day.`);
-    localStorage.setItem("bw_calc_count", String(count + 1));
-    quotaStatus={used:count+1,limit};
-    const status=$("#quotaStatus"); if(status) status.textContent=`Browser-only preview usage: ${count+1}/${limit} today. Configure Supabase for server-enforced quota.`;
-    return true;
-  }
-  function getAnonymousId() {
-    let id = localStorage.getItem("bw_anon_id");
-    if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; localStorage.setItem("bw_anon_id", id); }
-    return id;
-  }
-  async function calculate(form) {
-    const resultRoot=$("#resultRoot");
-    const accountId = user?.id;
-    if(resultRoot) resultRoot.innerHTML='<div class="result-empty">Calculating…</div>';
+  function calculate(form) {
+    const resultRoot = $("#resultRoot");
+    if (!resultRoot) return;
     try {
       const inputs = validated(form);
       const result = compute(activeTool, inputs);
-      await checkUsage(activeTool);
-      if (user?.id !== accountId || !resultRoot?.isConnected) return;
       result.inputs = inputs;
       lastResult = result;
       publishCalculation(result);
-      $("#resultRoot").innerHTML = resultMarkup(result);
+      resultRoot.innerHTML = resultMarkup(result);
       toast("Estimate calculated. Review the assumptions before use.");
     } catch (e) {
-      if(resultRoot) resultRoot.innerHTML=`<div class="notice" role="alert">${esc(e.message || "Calculation could not be completed.")}</div>`;
+      resultRoot.innerHTML = `<div class="notice" role="alert">${esc(e.message || "Calculation could not be completed.")}</div>`;
       toast(e.message || "Calculation could not be completed.");
     }
   }
@@ -613,13 +586,13 @@
       return `${pageHeading("TOOLS / BBS", "Bar bending schedule", "Choose the measurement standard for this takeoff. You will be asked each time you open BBS.")}<section class="panel bbs-standard-picker"><h2>Select a standard</h2><p class="muted">The takeoff worksheet and its editing, project, export and report controls are available in either mode.</p><div class="bbs-standard-options"><button class="button button-primary" data-action="select-bbs-standard" data-standard="india">Indian standard <span>Metric · mm / kg</span></button><button class="button button-outline" data-action="select-bbs-standard" data-standard="us">US standard <span>Imperial · ft / lb · ACI hooks</span></button></div><p class="notice">Indian mode uses nominal metric bar diameters and theoretical weight d²/162 kg/m. Hook and bend lengths must be entered manually; no Indian code edition or hook-rule table is applied. Engineer verification is required.</p></section>`;
     }
     const standardName = bbsStandard === "india" ? "Indian metric" : "US imperial";
-    return `<div class="bbs-workspace-heading"><button type="button" class="button button-outline button-small" data-action="choose-bbs-standard"><span aria-hidden="true">←</span> Back to standards</button><h1>${standardName} takeoff</h1></div><iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "light"}&amp;v=3"></iframe>`;
+    return `<div class="bbs-workspace-heading"><button type="button" class="button button-outline button-small" data-action="choose-bbs-standard"><span aria-hidden="true">←</span> Back to standards</button><h1>${standardName} takeoff</h1></div><iframe class="bbs-takeoff-frame" title="${standardName} rebar takeoff worksheet" src="rebar-takeoff/Rebar_Estimation_Takeoff.html?embedded=1&amp;standard=${bbsStandard}&amp;theme=${document.documentElement.dataset.theme || "light"}&amp;v=4"></iframe>`;
   }
   function renderLegacyBbs() {
     const rows = bbsDraft?.bbs_items?.length
       ? bbsDraft.bbs_items.map(i => bbsRow(i.bar_mark,i.member_shape,i.diameter_mm,i.quantity,i.dimensions?.straight_length_mm || i.cutting_length_m*1000,i.dimensions?.editable_allowance_mm || 0)).join("")
       : `${bbsRow("B1","Footing bottom bar",12,20,1800,0)}${bbsRow("B2","Column main bar",16,8,3200,40)}`;
-    const saveButton = premium ? '<button class="button button-outline button-small" data-action="save-bbs">Save to project</button>' : "";
+    const saveButton = user ? '<button class="button button-outline button-small" data-action="save-bbs">Save to project</button>' : "";
     return `${pageHeading("TOOLS / BBS", "Bar bending schedule", "Enter bar dimensions and editable allowance. Review every cutting length before fabrication.", '<button class="button button-outline button-small" data-action="export-pdf">Export PDF</button><button class="button button-outline button-small" data-action="export-excel">Export Excel</button>')}<div class="panel"><div class="toolbar"><div class="field" style="width:190px"><label for="bbsTitle">Schedule title</label><input id="bbsTitle" value="${esc(bbsDraft?.title || "Foundation reinforcement")}"></div><button class="button button-outline button-small" data-action="add-bbs-row">＋ Add bar mark</button><button class="button button-primary button-small" data-action="calculate-bbs">Update schedule</button>${saveButton}</div><div class="notice">Illustrative draft rows only. Replace every sample value with approved project measurements; no bend/hook/lap rules are applied.</div><div class="table-wrap"><table id="bbsTable"><thead><tr><th>MARK</th><th>MEMBER / SHAPE</th><th>Ø (mm)</th><th>QTY</th><th>STRAIGHT LENGTH (mm)</th><th>ALLOWANCE (mm)</th><th>CUT LENGTH (m)</th><th>UNIT WT (kg)</th><th>TOTAL WT (kg)</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="8" style="text-align:right">TOTAL STEEL WEIGHT</th><th id="bbsTotal">—</th><th></th></tr></tfoot></table></div><p class="formula-note">Cut length is the entered straight length plus the editable allowance. This basic MVP does not model shape-specific bends or certify code compliance. Confirm bend deductions, hooks, lap lengths and rule set with the project engineer.</p></div>`;
   }
   function bbsRow(mark = "B3", member = "Beam stirrup", diameter = 10, qty = 1, length = 1000, allowance = 0) {
@@ -639,15 +612,11 @@
   function renderDrawing() {
     return `${pageHeading("TOOLS / DRAWING TAKE-OFF", "PDF drawing viewer", "Open a PDF locally, calibrate against a known dimension, then measure lengths or areas.")}<div class="drawing-layout"><section class="panel"><div class="panel-title"><span class="tool-icon">▧</span><div><h2>Drawing controls</h2><p>Your PDF is processed locally in this browser.</p></div></div><div class="field"><label for="pdfFile">Choose a PDF drawing</label><input id="pdfFile" type="file" accept="application/pdf,.pdf"><div class="help">Drawing pages are not uploaded or saved by this tool.</div></div><div class="toolbar"><button class="button button-outline button-small" data-action="prev-page">← Previous</button><span class="tier-pill" id="pageInfo">Page —</span><button class="button button-outline button-small" data-action="next-page">Next →</button></div><div class="toolbar"><button class="button button-outline button-small" data-action="zoom-out" aria-label="Zoom out">− Zoom</button><button class="button button-outline button-small" data-action="zoom-in" aria-label="Zoom in">＋ Zoom</button></div><div class="field"><label for="knownDistance">Known calibration length</label><input id="knownDistance" type="number" min="0.0001" step="any" placeholder="e.g. 5"><select id="measureUnit" aria-label="Measurement unit"><option value="m">metres (m)</option><option value="mm">millimetres (mm)</option><option value="ft">feet (ft)</option></select><div class="help">Choose “Calibrate” and click two ends of the known dimension on the drawing.</div></div><div class="toolbar"><button class="button button-primary button-small" data-action="calibrate">Calibrate</button><button class="button button-outline button-small" data-action="measure-line">Measure length</button><button class="button button-outline button-small" data-action="measure-area">Measure area</button></div><div id="measureStatus" class="notice">Uncalibrated — measurements are not available. Drawing scale, scan distortion and raster resolution affect accuracy.</div><div class="toolbar"><button class="button button-outline button-small" data-action="clear-measure">Clear drawing measurement</button></div><hr><h3 style="font:700 12px Manrope">Keyboard-accessible numeric entry</h3><p class="help">Enter a value directly; this is not measured from drawing pixels.</p><div class="field-grid"><div class="field"><label for="manualLength">Length (selected unit)</label><input id="manualLength" type="number" min="0" step="any"></div><div class="field"><label for="manualArea">Area (selected unit²)</label><input id="manualArea" type="number" min="0" step="any"></div></div><div class="toolbar"><button class="button button-outline button-small" data-action="manual-line">Record numeric length</button><button class="button button-outline button-small" data-action="manual-area">Record numeric area</button></div></section><section class="panel"><div class="drawing-stage" id="drawingStage"><div class="drawing-placeholder"><span class="tool-icon">▧</span><strong>Drawing preview</strong>Select a PDF file to render its first page here.</div></div><div class="notice">Measurements are approximate take-offs for planning, not surveyed dimensions. Calibrate each page independently and verify against original project documents.</div></section></div>`;
   }
-  function renderAssistant() {
-    return `${pageHeading("AI TOOLS / ASSISTANT", "AI Civil Assistant", "Sign in to ask a civil engineering question. Responses are informational and should be checked against project documents.")}<section class="panel"><form id="assistantForm"><div class="field"><label for="assistantQuestion">Your question</label><textarea id="assistantQuestion" rows="5" maxlength="4000" placeholder="Ask in English or Tamil, for example: What inputs are needed to estimate concrete volume?"></textarea><div class="help">Up to 4,000 characters. AI requests use a shared daily account allowance. Do not enter confidential project or personal information.</div></div><div class="form-actions"><button class="button button-primary" type="submit">Ask assistant <span>→</span></button></div></form><div id="assistantOutput" class="ai-output" role="status" aria-live="polite">Your answer will appear here.</div><div class="notice"><strong>Engineer verification required.</strong> AI responses can be inaccurate. They must not be used to approve structural safety, design, reinforcement or code compliance.</div></section>`;
-  }
   function renderAnalyzer() {
-    return `${pageHeading("AI TOOLS / DRAWING", "AI Drawing Analyzer", "Sign in and upload a PDF to extract visible drawing information for a quantity take-off.")}<div class="panel"><form id="analyzerForm"><div class="field"><label for="drawingAnalysisFile">PDF drawing</label><input id="drawingAnalysisFile" name="file" type="file" accept="application/pdf,.pdf" required><div class="help">PDFs up to 15 MB. The file is sent to the configured Buildwise API and Gemini for analysis; AI features share a daily account allowance. Do not upload sensitive drawings unless authorized.</div></div><div class="form-actions"><button class="button button-primary" type="submit">Analyze drawing <span>→</span></button></div></form><div id="analyzerOutput" class="ai-output" role="status" aria-live="polite">Upload a PDF to see legible dimensions and possible quantity inputs.</div><div class="notice"><strong>Engineer verification required.</strong> Check every value against the original drawing. The AI does not determine structural safety, approve designs or certify code compliance.</div></div>`;
+    return `${pageHeading("AI TOOLS / DRAWING", "AI Drawing Analyzer", "Sign in and upload a PDF to extract visible drawing information for a quantity take-off.")}<div class="panel"><form id="analyzerForm"><div class="field"><label for="drawingAnalysisFile">PDF drawing</label><input id="drawingAnalysisFile" name="file" type="file" accept="application/pdf,.pdf" required><div class="help">PDFs up to 15 MB. The file is sent to the configured Buildwise API and Gemini for analysis. Drawing analysis has a daily account allowance. Do not upload sensitive drawings unless authorized.</div></div><div class="form-actions"><button class="button button-primary" type="submit">Analyze drawing <span>→</span></button></div></form><div id="analyzerOutput" class="ai-output" role="status" aria-live="polite">Upload a PDF to see legible dimensions and possible quantity inputs.</div><div class="notice"><strong>Engineer verification required.</strong> Check every value against the original drawing. The AI does not determine structural safety, approve designs or certify code compliance.</div></div>`;
   }
   function renderHistory() {
-    if (!premium) return `${pageHeading("WORKSPACE / PREMIUM", "Project history", "Keep calculations and project notes in your account.")}<div class="panel">${gateMarkup("Project history and saved calculations")}</div>`;
-    return `${pageHeading("WORKSPACE / PREMIUM", "Project history", "Your saved calculations, organized by project.", '<button class="button button-primary button-small" data-action="new-project">＋ New project</button>')}<div class="panel" id="historyRoot"><div class="result-empty">Loading your projects…</div></div>`;
+    return `${pageHeading("WORKSPACE", "Project history", "Your saved calculations, organized by project.", '<button class="button button-primary button-small" data-action="new-project">＋ New project</button>')}<div class="panel" id="historyRoot"><div class="result-empty">Loading your projects…</div></div>`;
   }
   function renderUpgrade() {
     const plans = [
@@ -664,11 +633,10 @@
     if (activeView === "home") root.innerHTML = renderHome();
     else if (activeView === "calculators") root.innerHTML = renderCatalog();
     else if (activeView === "tool") root.innerHTML = renderCalculator(activeTool);
-    else if (activeView === "assistant") root.innerHTML = renderAssistant();
     else if (activeView === "analyzer") root.innerHTML = renderAnalyzer();
     else if (activeView === "bbs") root.innerHTML = renderBbs();
     else if (activeView === "drawing") { root.innerHTML = renderDrawing(); $("#measureStatus").setAttribute("role","status"); $("#measureStatus").setAttribute("aria-live","polite"); }
-    else if (activeView === "history") { root.innerHTML = renderHistory(); if (premium) loadHistory(); }
+    else if (activeView === "history") { root.innerHTML = renderHistory(); loadHistory(); }
     else if (activeView === "upgrade") root.innerHTML = renderUpgrade();
     if (activeView === "tool" && activeTool === "boq") updateBoqTotals();
   }
@@ -711,6 +679,11 @@
     }
     window.history.replaceState(null, document.title, route.size ? `?${route}` : window.location.pathname);
   }
+  function authFlowUrl(flow) {
+    const url = new URL(mobile ? cfg.mobileAuthUrl : window.location.pathname, window.location.origin);
+    url.searchParams.set("flow", flow);
+    return url.href;
+  }
   async function logActivity(eventType, context = {}) {
     if (!supabase || !user) return;
     const { error } = await supabase.rpc("log_user_activity", { p_event_type: eventType, p_context: context });
@@ -729,10 +702,12 @@
     </form><p class="modal-help">Click the confirmation link sent by email, then set and confirm your password. Workspace admins can view the mobile number you provide.</p>`, "Create your account");
   }
   function showRegistrationLinkSent(email) {
-    modal(`<div class="notice">A confirmation email was sent to <strong>${esc(email)}</strong>. Open the link in that email on this device to continue registration.</div><p class="modal-help">After the link confirms your email, this page will ask you to set and confirm a password.</p>`, "Check your email");
+    const nextStep = mobile ? "Finish setting your password in the browser, then return to Buildwise and sign in." : "After the link confirms your email, this page will ask you to set and confirm a password.";
+    modal(`<div class="notice">A confirmation email was sent to <strong>${esc(email)}</strong>. Open the link in that email on this device to continue registration.</div><p class="modal-help">${nextStep}</p>`, "Check your email");
   }
   function showPendingRegistrationLinkSent(email) {
-    modal(`<div class="notice">If registration is still pending for <strong>${esc(email)}</strong>, a fresh confirmation link was sent. Use the details from the original registration. If the account is already complete, return to sign in.</div>`, "Check your email");
+    const nextStep = mobile ? '<p class="modal-help">Complete registration in the browser, then return to Buildwise and sign in.</p>' : "";
+    modal(`<div class="notice">If registration is still pending for <strong>${esc(email)}</strong>, a fresh confirmation link was sent. Use the details from the original registration. If the account is already complete, return to sign in.</div>${nextStep}`, "Check your email");
   }
   function showRegistrationPasswordForm() {
     const mobileField = registrationDraft?.mobileNumber ? "" : `<div class="field"><label for="registerConfirmedPhone">Re-enter your mobile number</label><input id="registerConfirmedPhone" type="tel" required autocomplete="tel" placeholder="+91 9876543210"></div>`;
@@ -765,7 +740,7 @@
     const randomBytes = new Uint8Array(32);
     window.crypto.getRandomValues(randomBytes);
     const temporaryPassword = `${Array.from(randomBytes, byte => byte.toString(16).padStart(2, "0")).join("")}Aa1!`;
-    const emailRedirectTo = `${window.location.origin}${window.location.pathname}?flow=register`;
+    const emailRedirectTo = authFlowUrl("register");
     const { data, error } = await supabase.auth.signUp({
       email: draft.email,
       password: temporaryPassword,
@@ -894,7 +869,8 @@
     </form><p class="modal-help">After opening the email link, verify your registered mobile with an SMS OTP before setting a new password.</p>`, "Reset your password");
   }
   function showRecoveryLinkSent(email) {
-    modal(`<div class="notice">If an account matches <strong>${esc(email)}</strong>, a password-reset link has been sent.</div><p class="modal-help">Open the link in this app. It will ask you to verify your mobile by SMS before allowing a password change.</p>`, "Check your email");
+    const nextStep = mobile ? "Open the link in your browser and finish the SMS verification and password reset. Then return to Buildwise and sign in." : "Open the link in this app. It will ask you to verify your mobile by SMS before allowing a password change.";
+    modal(`<div class="notice">If an account matches <strong>${esc(email)}</strong>, a password-reset link has been sent.</div><p class="modal-help">${nextStep}</p>`, "Check your email");
   }
   function showRecoveryPhoneForm() {
     modal(`<form class="modal-form" id="recoveryPhoneForm">
@@ -918,7 +894,7 @@
   }
   async function startPasswordRecovery() {
     const email = $("#recoveryEmail").value.trim().toLowerCase();
-    const redirectTo = `${window.location.origin}${window.location.pathname}?flow=password-reset`;
+    const redirectTo = authFlowUrl("password-reset");
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     if (error) throw new Error("Could not send the reset link. Check the email and try again.");
     recoveryDraft = { email, phone: "" };
@@ -1049,16 +1025,23 @@
     </form><p class="modal-help">Workspace admins can view this number in Login Credentials.</p>`, "Update mobile number");
   }
   async function saveResult() {
-    if (!premium || !user || !lastResult || lastResult.toolId !== activeTool) return toast("Sign in with Premium to save this calculation.");
+    if (!user || !supabase) return toast("Sign in to save this calculation.");
+    if (!lastResult || lastResult.toolId !== activeTool) return toast("Calculate a result first.");
+    const accountId = user.id;
+    const calculation = lastResult;
     const name = prompt("Project name for this calculation:");
     if (!name?.trim()) return;
     try {
-      let { data: project } = await supabase.from("projects").select("id").eq("user_id", user.id).eq("name", name.trim()).maybeSingle();
+      let { data: project, error: lookupError } = await supabase.from("projects").select("id").eq("user_id", accountId).eq("name", name.trim()).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (user?.id !== accountId) return;
       if (!project) {
-        const inserted = await supabase.from("projects").insert({ user_id: user.id, name: name.trim() }).select("id").single();
+        const inserted = await supabase.from("projects").insert({ user_id: accountId, name: name.trim() }).select("id").single();
         if (inserted.error) throw inserted.error; project = inserted.data;
       }
-      const { error } = await supabase.from("calculations").insert({ user_id: user.id, project_id: project.id, calculator_type: lastResult.toolId, inputs: lastResult.inputs, result: { label: lastResult.label, value: lastResult.value, details: lastResult.details, formula: lastResult.formula }, assumptions: lastResult.assumptions, units: "metric", version: 1 });
+      if (user?.id !== accountId) return;
+      const { toolId, inputs, label, value, details, formula, assumptions } = calculation;
+      const { error } = await supabase.from("calculations").insert({ user_id: accountId, project_id: project.id, calculator_type: toolId, inputs, result: { label, value, details, formula }, assumptions, units: "metric", version: 1 });
       if (error) throw error; toast("Calculation saved to your project history.");
     } catch (e) { toast(`Could not save: ${e.message}`); }
   }
@@ -1094,32 +1077,32 @@
     render();
   }
   async function saveProject() {
-    if (!premium || !user) return toast("Sign in with Premium to create projects.");
+    if (!user || !supabase) return toast("Sign in to create projects.");
     const name = prompt("New project name:");
     if (!name?.trim()) return;
     const { error } = await supabase.from("projects").insert({ user_id: user.id, name: name.trim() });
     if (error) toast(`Could not create project: ${error.message}`); else { toast("Project created."); loadHistory(); }
   }
   async function deleteHistoryRecord(table, id, label) {
-    if (!premium || !user || !id || !confirm(`Delete this ${label}? This cannot be undone.`)) return;
-    const { error } = await supabase.from(table).delete().eq("id",id);
+    if (!user || !supabase || !id || !confirm(`Delete this ${label}? This cannot be undone.`)) return;
+    const { error } = await supabase.from(table).delete().eq("id", id).eq("user_id", user.id);
     if (error) toast(`Could not delete: ${error.message}`); else { toast(`${label} deleted.`); loadHistory(); }
   }
   async function saveBbs() {
-    if (!premium || !user || !supabase) return toast("Sign in with Premium to save a BBS schedule.");
+    if (!user || !supabase) return toast("Sign in to save a BBS schedule.");
     try {
       calculateBbs();
       const title = ($("#bbsTitle").value || "Bar bending schedule").trim();
       if (!title) throw new Error("Schedule title is required.");
-      const { data: schedule, error: scheduleError } = await supabase.from("bbs_schedules").insert({ user_id: user.id, title, ruleset_key: "editable-basic-v1", units: "metric" }).select("id").single();
-      if (scheduleError) throw scheduleError;
       const rows = Array.from($("#bbsTable tbody").rows).map(r => {
         const d=Number($(".bbs-dia",r).value), qty=Number($(".bbs-qty",r).value), straight=Number($(".bbs-len",r).value), allowance=Number($(".bbs-allow",r).value);
         const cutM=(straight+allowance)/1000, unit=d*d/162*cutM;
-        return { schedule_id:schedule.id, bar_mark:$(".bbs-mark",r).value.trim(), member_shape:$(".bbs-member",r).value.trim(), quantity:qty, diameter_mm:d, dimensions:{straight_length_mm:straight,editable_allowance_mm:allowance}, cutting_length_m:cutM, unit_weight_kg:unit, total_weight_kg:unit*qty, assumptions:{rule:"straight length plus user-entered allowance; no shape deductions"} };
+        return { bar_mark:$(".bbs-mark",r).value.trim(), member_shape:$(".bbs-member",r).value.trim(), quantity:qty, diameter_mm:d, dimensions:{straight_length_mm:straight,editable_allowance_mm:allowance}, cutting_length_m:cutM, unit_weight_kg:unit, total_weight_kg:unit*qty, assumptions:{rule:"straight length plus user-entered allowance; no shape deductions"} };
       });
       if (rows.some(r => !r.bar_mark || !r.member_shape)) throw new Error("Every BBS row needs a bar mark and member description.");
-      const { error } = await supabase.from("bbs_items").insert(rows);
+      const { data: schedule, error: scheduleError } = await supabase.from("bbs_schedules").insert({ user_id: user.id, title, ruleset_key: "editable-basic-v1", units: "metric" }).select("id").single();
+      if (scheduleError) throw scheduleError;
+      const { error } = await supabase.from("bbs_items").insert(rows.map(row => ({ ...row, schedule_id: schedule.id })));
       if (error) { await supabase.from("bbs_schedules").delete().eq("id",schedule.id); throw error; }
       toast("BBS schedule saved to your account.");
     } catch(e) { toast(`Could not save schedule: ${e.message}`); }
@@ -1150,6 +1133,14 @@
     rows.push(["Method","Formula",lastResult.formula],["Method","Assumptions",lastResult.assumptions],["Method","Calculated",new Date(lastResult.date).toLocaleString("en-IN")]);
     return rows;
   }
+  async function savePdf(pdf, filename) {
+    if (!mobile) return pdf.save(filename);
+    try {
+      await mobile.shareFile(pdf.output("blob"), filename);
+    } catch (error) {
+      toast(`Could not share the PDF: ${error.message}`);
+    }
+  }
   async function exportPdf() {
     if (!window.jspdf?.jsPDF) return toast("PDF export library may not have loaded.");
     const pdf = new window.jspdf.jsPDF(); let y = 18;
@@ -1163,7 +1154,7 @@
         pdf.text(split,15,y); y += split.length*6;
       }
       y += 5; pdf.text(pdf.splitTextToSize("Basic editable cutting-length allowance only; no shape-specific bend rules or code compliance. Verify with project engineer.",180),15,y);
-      pdf.save("buildwise-bbs-schedule.pdf"); return;
+      return savePdf(pdf, "buildwise-bbs-schedule.pdf");
     }
     if (activeView !== "tool" || !lastResult || lastResult.toolId !== activeTool) return toast("Calculate a result first.");
     if (activeTool === "boq") {
@@ -1190,8 +1181,7 @@
         }
         y += 1;
       }
-      pdf.save("buildwise-boq.pdf");
-      return;
+      return savePdf(pdf, "buildwise-boq.pdf");
     }
     pdf.setFontSize(18); pdf.text("Buildwise — Engineering Estimate", 15, y); y += 12;
     const inputs = lastResult.inputs?.rows
@@ -1211,9 +1201,9 @@
         pdf.text(line,15,y); y+=6;
       }
     }
-    pdf.save(`buildwise-${lastResult.toolId}-estimate.pdf`);
+    return savePdf(pdf, `buildwise-${lastResult.toolId}-estimate.pdf`);
   }
-  function exportAiPdf() {
+  async function exportAiPdf() {
     if (!lastAiReport) return toast("Generate an AI response before exporting its report.");
     if (!window.jspdf?.jsPDF) return toast("PDF export library may not have loaded.");
     const pdf = new window.jspdf.jsPDF();
@@ -1235,7 +1225,7 @@
         pdf.text(line, 15, y); y += 6;
       }
     }
-    pdf.save("buildwise-ai-report.pdf");
+    return savePdf(pdf, "buildwise-ai-report.pdf");
   }
   async function exportExcel() {
     if (!window.XLSX) return toast("Excel export library has not loaded.");
@@ -1245,11 +1235,23 @@
     const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
     const sheetName = activeView === "bbs" ? "BBS Schedule" : activeTool === "boq" ? "BOQ" : "Estimate";
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
-    XLSX.writeFile(wb, `buildwise-${activeView === "bbs" ? "bbs" : (lastResult?.toolId || "estimate")}.xlsx`);
+    const filename = `buildwise-${activeView === "bbs" ? "bbs" : (lastResult?.toolId || "estimate")}.xlsx`;
+    if (!mobile) return XLSX.writeFile(wb, filename);
+    try {
+      const data = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+      await mobile.shareFile(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
+    } catch (error) {
+      toast(`Could not share the spreadsheet: ${error.message}`);
+    }
   }
-  function printResult() {
+  async function printResult() {
     if (activeView !== "tool" || !lastResult || lastResult.toolId !== activeTool) return toast("Calculate a result first.");
-    window.print();
+    if (!mobile) return window.print();
+    try {
+      await mobile.printPage(document.title);
+    } catch (error) {
+      toast(`Could not print the estimate: ${error.message}`);
+    }
   }
   async function renderPdfPage() {
     if (!measurement.pdf) return;
@@ -1281,6 +1283,7 @@
   }
   function aiApiUrl(path) {
     const base = String(cfg.apiBaseUrl || "").trim().replace(/\/+$/, "");
+    if (mobile && !base) throw new Error("The AI API has not been configured for this mobile build.");
     return `${base}${path}`;
   }
   async function aiAuthHeaders() {
@@ -1304,28 +1307,6 @@
     button.dataset.action = "export-ai-pdf";
     button.textContent = "Download PDF report";
     output.append(button);
-  }
-  async function askCivilAssistant(form) {
-    const output = $("#assistantOutput"), button = form.querySelector('button[type="submit"]');
-    const question = $("#assistantQuestion").value.trim();
-    if (!question) return toast("Enter a question first.");
-    button.disabled = true; output.textContent = "Thinking…"; lastAiReport = null;
-    try {
-      const headers = await aiAuthHeaders();
-      const response = await fetch(aiApiUrl("/api/assistant"), {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ question })
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(apiErrorMessage(payload));
-      displayAiResponse(output, "AI Civil Assistant", payload.answer, payload.disclaimer);
-    } catch (error) {
-      output.textContent = error.message || "The AI request could not be completed.";
-      toast(output.textContent);
-    } finally {
-      button.disabled = false;
-    }
   }
   async function analyzeDrawing(form) {
     const output = $("#analyzerOutput"), button = form.querySelector('button[type="submit"]');
@@ -1381,6 +1362,21 @@
     else if (control.dataset.action) void logActivity("ui_action", { action: control.dataset.action });
   });
   document.addEventListener("click", async event => {
+    const toolLink = mobile && event.target.closest('a[href^="?tool="]');
+    if (toolLink) {
+      event.preventDefault();
+      const params = new URL(toolLink.href).searchParams;
+      const id = params.get("tool");
+      if (toolViews.has(id)) setView(id);
+      else if (tools.some(tool => tool.id === id)) {
+        setView("tool", id);
+        const result = recentCalculation?.result;
+        if (activeView === "tool" && activeTool === id && result?.toolId === id && result.date === params.get("result")) {
+          restoreCalculation(recentCalculation);
+        }
+      }
+      return;
+    }
     const nav = event.target.closest("button[data-view]");
     if (nav) { setView(nav.dataset.view); return; }
     const actionControl = event.target.closest("[data-action]");
@@ -1448,39 +1444,29 @@
       updateBoqTotals();
     }
     else if (action === "calculate-boq") {
-      try {
-        const accountId = user?.id;
-        const result = updateBoqTotals();
-        if (!result) throw new Error($("#boqValidation").textContent);
-        const calculation = lastResult;
-        const worksheet = boqState;
-        await checkUsage("cost");
-        if (user?.id !== accountId) return;
-        publishCalculation(calculation, worksheet);
-        toast(`BOQ totals updated: ${money(result.grandTotal)}. Verify rates and quantities before use.`);
-      } catch(e) { toast(e.message); }
+      const result = updateBoqTotals();
+      if (!result) return toast($("#boqValidation").textContent);
+      publishCalculation(lastResult, boqState);
+      toast(`BOQ totals updated: ${money(result.grandTotal)}. Verify rates and quantities before use.`);
     }
     else if (action === "calculate-cost") {
       try {
-        const accountId = user?.id;
         const rows = Array.from($("#costTable tbody").rows).map(r => ({ name: $(".cost-name",r).value.trim(), qty: Number($(".cost-qty",r).value), unit: $(".cost-unit",r).value, rate: Number($(".cost-rate",r).value) }));
         if (!rows.length || rows.some(r => !r.name || !r.unit || !Number.isFinite(r.qty) || r.qty < 0 || !Number.isFinite(r.rate) || r.rate <= 0)) throw new Error("Enter a description, non-negative quantity and positive user-quoted rate for each item.");
         const contingency = Number($("#contingency").value), tax = Number($("#tax").value);
         const totals = window.BuildwiseDomain.computeCost(rows,contingency,tax), subtotal = totals.subtotal;
-        await checkUsage("cost");
-        if (user?.id !== accountId || !actionControl.isConnected) return;
         lastResult = { toolId:"cost", date:new Date().toISOString(), inputs:{rows,contingency,tax}, label:"Estimated total", value:money(totals.total), details:{ "Work subtotal":money(subtotal), "Contingency":`${fmt(contingency)}% (${money(totals.contingencyAmount)})`, "Tax":`${fmt(tax)}% (applied after contingency; ${money(totals.taxAmount)})`, "Items":fmt(rows.length,0) }, formula:"Sum of user-entered quantity × rate; add contingency, then tax.", assumptions:"Rates and quantities are supplied by you; taxes are illustrative. No market rates or supplier quotations are provided." };
         publishCalculation(lastResult);
         $("#resultRoot").innerHTML=resultMarkup(lastResult); toast("Estimate calculated using your entered rates.");
       } catch(e) { $("#resultRoot").innerHTML=`<div class="notice" role="alert">${esc(e.message)}</div>`; toast(e.message); }
     }
     else if (action === "save-result") saveResult();
-    else if (action === "print-result") printResult();
+    else if (action === "print-result") await printResult();
     else if (action === "export-pdf") {
       if (activeView === "tool" && activeTool === "boq" && !updateBoqTotals()) return toast($("#boqValidation").textContent);
       await exportPdf();
     }
-    else if (action === "export-ai-pdf") exportAiPdf();
+    else if (action === "export-ai-pdf") await exportAiPdf();
     else if (action === "export-excel") await exportExcel();
     else if (action === "new-project") saveProject();
     else if (action === "delete-project") deleteHistoryRecord("projects",event.target.closest("[data-id]")?.dataset.id,"project and its saved calculations");
@@ -1527,8 +1513,7 @@
     }
   });
   document.addEventListener("submit", async event => {
-    if (event.target.id === "calcForm") { event.preventDefault(); await calculate(event.target); }
-    if (event.target.id === "assistantForm") { event.preventDefault(); await askCivilAssistant(event.target); }
+    if (event.target.id === "calcForm") { event.preventDefault(); calculate(event.target); }
     if (event.target.id === "analyzerForm") { event.preventDefault(); await analyzeDrawing(event.target); }
     if (user && event.target.id !== "authForm") void logActivity("form_submitted", { form: event.target.id || "unknown" });
     if (event.target.id === "registrationForm") {
@@ -1659,6 +1644,12 @@
     recoveryDraft = null;
     recoveryStage = "";
   });
+  if (mobile) {
+    document.querySelectorAll('.nav-link[href^="?tool="]').forEach(link => {
+      link.removeAttribute("target");
+      link.removeAttribute("aria-label");
+    });
+  }
   initializeBackend();
   if (toolViews.has(launchTool)) setView(launchTool);
   else if (tools.some(tool => tool.id === launchTool)) setView("tool", launchTool);

@@ -292,15 +292,51 @@
         return true;
       }
 
+      const mobile = window.frameElement ? window.parent.BuildwiseMobile : undefined;
+
       function printEstimateReport() {
         if (!buildPrintReport()) return;
-        document.body.classList.add("report-printing");
-        window.addEventListener("afterprint", () => {
-          document.body.classList.remove("report-printing");
-        }, { once: true });
-        window.print();
+        void printTakeoff("report-printing");
       }
 
+      async function printTakeoff(mode) {
+        const clearMode = () => { if (mode) document.body.classList.remove(mode); };
+        if (mode) document.body.classList.add(mode);
+        if (!mobile) {
+          if (mode) window.addEventListener("afterprint", clearMode, { once: true });
+          window.print();
+          return;
+        }
+        try {
+          await mobile.printPage(document.title, document);
+        } catch (error) {
+          setToolbarMessage(`Could not print the takeoff: ${error.message}`);
+        } finally {
+          clearMode();
+        }
+      }
+      app.printTakeoff = printTakeoff;
+
+      async function downloadExport(blob, filename) {
+        if (mobile) {
+          try {
+            await mobile.shareFile(blob, filename);
+            return true;
+          } catch (error) {
+            setToolbarMessage(`Could not share the export: ${error.message}`);
+            return false;
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        return true;
+      }
 
       function csvCell(value) {
         const text = String(value ?? "");
@@ -324,33 +360,20 @@
           }));
         }
         const content = "\uFEFF" + records.map(record => record.map(csvCell).join(",")).join("\r\n");
-        const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "rebar-estimation-takeoff.csv";
-        document.body.append(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
+        void downloadExport(new Blob([content], { type: "text/csv;charset=utf-8" }), "rebar-estimation-takeoff.csv");
       }
 
       function setToolbarMessage(message) {
         document.getElementById("classic-toolbar-status").textContent = message;
       }
 
-      function exportEstimateJson() {
+      async function exportEstimateJson() {
         const activeProject = app.activeProject;
         if (!saveCurrentProject()) return;
         const content = JSON.stringify({ standard: app.STANDARD, project: activeProject }, null, 2);
-        const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${getProjectEstimateId(activeProject)}.json`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-        setToolbarMessage("Estimate backup exported.");
+        if (await downloadExport(new Blob([content], { type: "application/json" }), `${getProjectEstimateId(activeProject)}.json`)) {
+          if (!mobile) setToolbarMessage("Estimate backup exported.");
+        }
       }
 
       function importEstimateFile(file) {
@@ -412,7 +435,7 @@
 
 
   document.getElementById("export-csv")?.addEventListener("click", exportCsv);
-  document.getElementById("print-page")?.addEventListener("click", () => window.print());
+  document.getElementById("print-page")?.addEventListener("click", () => void printTakeoff());
 
   app.buildPrintReport = buildPrintReport;
   app.printEstimateReport = printEstimateReport;

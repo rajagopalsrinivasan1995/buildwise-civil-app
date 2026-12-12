@@ -8,12 +8,12 @@ Responsive civil engineering toolkit with a plain HTML/CSS/JavaScript frontend, 
 
 - Rebar takeoff/BBS with a per-entry Indian metric or US imperial standard choice, concrete quantity, brick count, plaster material, paint quantity, BOQ/cost estimate and local PDF drawing measurement.
 - BOQ worksheet with editable work sections, wastage-adjusted quantities, separate material/labour rates, overhead and optional tax, live totals, browser-local save/reload and Excel/PDF export. Rates are blank until entered; no market prices are implied.
-- Gemini-powered civil engineering assistant and PDF drawing analyzer. Both require a signed-in Supabase user and share a server-enforced daily AI allowance.
+- Gemini-powered PDF Drawing Analyzer with a server-enforced daily allowance per signed-in account.
 - Responsive dashboard with quick tools, workflow shortcuts, the latest session calculation, persistent light/dark mode, free/premium screens and accessible estimate assumptions.
 - Signed-out visitors see only the account gate; the toolkit is shown after authentication.
 - Rebar projects, CSV/JSON backups and print reports are stored locally in the browser, separately for each BBS standard. The takeoff controls are shared across both modes.
 - Local PDF rendering with per-page calibration and line/polygon measurements. AI analysis uploads PDFs to the configured API and Gemini service.
-- Supabase schema migrations with owner-based RLS, plans/entitlements, project/BBS data, calculation quotas and AI usage quotas.
+- Supabase schema migrations with owner-based RLS, plans/entitlements, project and BBS data, and AI usage quotas.
 - FastAPI authenticates Supabase sessions, validates requests, enforces AI quotas before provider calls, and keeps Gemini credentials server-side.
 - Static build checks, calculator formula/boundary tests and API tests.
 
@@ -22,6 +22,25 @@ Responsive civil engineering toolkit with a plain HTML/CSS/JavaScript frontend, 
 With Node.js 18 or later, run `npm.cmd start` in Windows PowerShell (`npm start` in other shells) and open `http://localhost:5500`. The command serves the packaged frontend. Restart it after editing frontend files to refresh the package.
 
 In Chrome or Edge, choose **Install Buildwise** from the address bar or browser menu when available. The installed app opens in its own window. Keep the local server running when using the local installation. Sign-in and CDN libraries use the internet, and the AI tools also need the configured API.
+
+## Android and iPhone apps
+
+The `mobile/` project bundles the Buildwise frontend with Capacitor under the app ID `com.buildwise.civil`. Both platforms use the same Supabase accounts as the browser. BOQ drafts and rebar backups are stored on the device. Use the app's export buttons to move files between devices.
+
+Build the Android test APK on Windows with Node.js 22 or later, JDK 21, and the Android SDK for API 36. Set `JAVA_HOME` and `ANDROID_HOME` before running these commands from the project root.
+
+```powershell
+npm.cmd --prefix mobile ci
+npm.cmd --prefix mobile run sync -- android
+Set-Location mobile/android
+.\gradlew.bat :app:assembleDebug
+```
+
+The APK is at `mobile/android/app/build/outputs/apk/debug/app-debug.apk`. Use `npm.cmd --prefix mobile run android` from the project root to open Android Studio. For iPhone, use `npm --prefix mobile ci` and `npm --prefix mobile run ios` on a Mac with Xcode 26 or later, then select your signing team in Xcode and run on a simulator or iPhone.
+
+- Existing users sign in inside the app. For new accounts and password resets, users complete the email link in their browser and return to the app to sign in. Before syncing, set `BUILDWISE_MOBILE_AUTH_URL` if using a different hosted Buildwise URL. Allow that URL's `?flow=register` and `?flow=password-reset` redirects in Supabase.
+- The deployed Supabase Edge Functions use the `ALLOWED_ORIGINS` secret. Include `https://localhost` for Android and `capacitor://localhost` for iOS alongside the existing website origins. Deploy `delete-account` for account deletion if that function is missing.
+- To enable AI features, set `BUILDWISE_MOBILE_API_URL` to the deployed HTTPS API origin before syncing. Include the two mobile origins in the API's `FRONTEND_ORIGINS` alongside the existing website origins.
 
 ## Run the API and validate locally
 
@@ -56,7 +75,7 @@ Run `npm.cmd start` in a second PowerShell terminal to serve the frontend. The f
 
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The service-role key is backend-only and must never be added to `config.js`.
    - `GEMINI_API_KEY` from Google AI Studio. Keep it in the hosting provider's secret manager in deployed environments.
-   - `GEMINI_MODEL` (defaults to `gemini-2.5-flash`), `AI_DAILY_FREE_LIMIT` (defaults to 5 combined assistant/analyzer requests per user per UTC day), and `FRONTEND_ORIGINS` (comma-separated exact frontend origins).
+   - `GEMINI_MODEL` (defaults to `gemini-2.5-flash`), `AI_DAILY_FREE_LIMIT` (defaults to 5 drawing analyses per user per UTC day), and `FRONTEND_ORIGINS` (comma-separated exact frontend origins).
 5. Set `apiBaseUrl` in `config.js` to the deployed API origin, and add that exact origin to `connect-src` in `index.html`'s Content Security Policy. Set the same frontend origin in `FRONTEND_ORIGINS`.
 6. Deploy the FastAPI API using Render's included `render.yaml`, or configure Vercel with `api/index.py` as the Python ASGI entry point. Set secrets in the hosting provider rather than committing `.env`.
 7. Leave Razorpay checkout disabled. The Free/Starter/Professional/Business pricing cards are informational; subscription order creation, entitlements and payment webhooks are deferred to Phase 5 and must be updated for the new plan keys and amounts before activation. If the legacy payment function was deployed earlier, redeploy `create-payment-order` so it returns a disabled response instead of creating orders with outdated prices.
@@ -80,12 +99,11 @@ The included `.github/workflows/pages.yml` tests and packages the static website
 
 ## Data, access and payment boundaries
 
-- The AI API verifies each Supabase access token against Supabase Auth and uses a service-role-only Postgres RPC to serialize daily per-user AI usage across both AI features. It fails closed if auth or quota configuration is unavailable.
-- The database is owner-scoped with RLS. Projects, saved calculations, BBS, files and drawing-session metadata require an active Premium entitlement in addition to ownership. Entitlements and payment events are writable only by trusted service functions.
-- Gemini keys and Supabase service-role credentials are server-only. Configure provider-side API quotas/budgets as a second cost-control boundary. AI limits are currently one shared daily allowance for signed-in accounts; subscription-based quotas are a later phase.
+- The Drawing Analyzer API verifies each Supabase access token against Supabase Auth and uses a service-role-only Postgres RPC to track daily usage per user. It fails closed if auth or quota configuration is unavailable.
+- All released tools are available to signed-in accounts. Calculators run in the browser without a daily quota. Supabase RLS lets signed-in users access their own projects, saved calculations and BBS schedules. Entitlements and payment events are writable only by trusted service functions.
+- Gemini keys and Supabase service-role credentials are server-only. Configure provider-side API quotas/budgets as a second cost-control boundary.
 - The displayed new subscription prices are proposals only. Payment and premium-tier entitlements are not active in this release.
 - The PDF viewer processes local files only. Optional cloud file storage is schema-only and is not wired into the UI.
-- Ad placements are placeholders; no ad provider or tracking script is loaded.
 - Account deletion is explicit and cascades user-owned database rows. If private storage is enabled later, implement object cleanup and retention review before deployment. Configure backups, privacy/terms disclosures, accessibility/domain review, quota abuse controls and production monitoring before a public launch.
 
 ## MVP limits to verify before real project use

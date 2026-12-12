@@ -215,10 +215,7 @@
   document.getElementById("close-segment-preview")?.addEventListener("click", () => segmentPreviewDialog?.close());
   document.getElementById("dismiss-segment-preview")?.addEventListener("click", () => segmentPreviewDialog?.close());
   document.getElementById("print-segment-preview")?.addEventListener("click", () => {
-    const clearPrintMode = () => document.body.classList.remove("segment-preview-print");
-    document.body.classList.add("segment-preview-print");
-    window.addEventListener("afterprint", clearPrintMode, { once: true });
-    window.print();
+    void app.printTakeoff("segment-preview-print");
   });
 
   segmentDialog?.addEventListener("cancel", event => {
